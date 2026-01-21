@@ -1,0 +1,42 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "fishlog-app-b179a",
+          "appId": "1:170937475256:android:9e5003e603bbb7a7e1144d",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "fishlog-app-b179a",
+          "configurations": {
+            "android": "1:170937475256:android:9e5003e603bbb7a7e1144d",
+            "ios": "1:170937475256:ios:b0aadbc8b60cf8cbe1144d",
+            "macos": "1:170937475256:ios:b0aadbc8b60cf8cbe1144d",
+            "web": "1:170937475256:web:0f9b0eb7b7856079e1144d",
+            "windows": "1:170937475256:web:cb52a1fef1ca65bce1144d"
+          }
+        }
+      }
+    }
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "disallowLegacyRuntimeConfig": true,
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ],
+      "predeploy": [
+        "npm --prefix \"$RESOURCE_DIR\" run build"
+      ]
+    }
+  ]
+}
