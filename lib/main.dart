@@ -10,5 +10,6 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  runApp(const App());
+  // Force Bulgarian for the whole app.
+  runApp(const App(locale: Locale('bg')));
 }

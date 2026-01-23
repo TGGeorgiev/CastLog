@@ -1,0 +1,327 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Bulgarian (`bg`).
+class AppLocalizationsBg extends AppLocalizations {
+  AppLocalizationsBg([String locale = 'bg']) : super(locale);
+
+  @override
+  String get appTitle => 'CastLog';
+
+  @override
+  String get feedTitle => 'Общност';
+
+  @override
+  String get myCatchesTitle => 'Моите улови';
+
+  @override
+  String get addCatchTitle => 'Добави улов';
+
+  @override
+  String get editCatchTitle => 'Редакция на улов';
+
+  @override
+  String get continueWithGoogle => 'Продължи с Google';
+
+  @override
+  String get loginTitle => 'Вход';
+
+  @override
+  String get googleSignInFailed => 'Неуспешен вход с Google. Опитай отново.';
+
+  @override
+  String get retryUploads => 'Повтори качванията';
+
+  @override
+  String get retryFinished => 'Повторението приключи';
+
+  @override
+  String get offlineWillRetryLater => 'Изглежда си офлайн — ще опита по-късно';
+
+  @override
+  String get deleteCatchTitle => 'Да изтрия ли улова?';
+
+  @override
+  String get deleteCatchBody => 'Действието не може да се върне назад.';
+
+  @override
+  String get cancel => 'Отказ';
+
+  @override
+  String get delete => 'Изтрий';
+
+  @override
+  String get edit => 'Редакция';
+
+  @override
+  String get noCatchesYetTitle => 'Няма улови';
+
+  @override
+  String get noCatchesYetSubtitle => 'Натисни +, за да снимаш и запазиш улов.';
+
+  @override
+  String get noPublicCatchesTitle => 'Няма публични улови';
+
+  @override
+  String get noPublicCatchesSubtitle =>
+      'Когато някой отбележи улов като публичен, ще се показва тук.';
+
+  @override
+  String get caughtOn => 'Уловен на';
+
+  @override
+  String get shareToFeed => 'Сподели в общността';
+
+  @override
+  String get sharing => 'Споделяне…';
+
+  @override
+  String get shared => 'Споделено';
+
+  @override
+  String get sharedToFeedSuccess => 'Споделено в общността ✅';
+
+  @override
+  String get offlineWillSyncLater =>
+      'Офлайн си — ще се синхронизира при връзка';
+
+  @override
+  String get unknownSpecies => 'Неизвестно';
+
+  @override
+  String get catchTitleFallback => 'Улов';
+
+  @override
+  String get errorGeneric => 'Възникна проблем. Опитай отново.';
+
+  @override
+  String get refresh => 'Обнови';
+
+  @override
+  String get tryAgain => 'Опитай пак';
+
+  @override
+  String get photoUnavailable => 'Снимката не е налична';
+
+  @override
+  String get downloadPhoto => 'Свали снимката';
+
+  @override
+  String get savingToGallery => 'Запазване в Галерия…';
+
+  @override
+  String get savedToGallery => 'Запазено в Галерия ✅';
+
+  @override
+  String get galleryPermissionDenied =>
+      'Нужно е разрешение за запазване в Галерия';
+
+  @override
+  String get photoUnavailableOffline => 'Снимката още не е налична офлайн';
+
+  @override
+  String get saveToGalleryFailed => 'Неуспешно запазване в Галерия';
+
+  @override
+  String saveToGalleryFailedWithError(Object error) {
+    return 'Неуспешно запазване в Галерия: $error';
+  }
+
+  @override
+  String errorPrefix(Object error) {
+    return 'Грешка: $error';
+  }
+
+  @override
+  String retryFailed(Object error) {
+    return 'Неуспешно повторение: $error';
+  }
+
+  @override
+  String shareFailed(Object error) {
+    return 'Неуспешно споделяне: $error';
+  }
+
+  @override
+  String get selectDate => 'Избери дата';
+
+  @override
+  String get selectCatchDate => 'Избери дата на улова';
+
+  @override
+  String get pleaseAddPhoto => 'Моля, добави снимка';
+
+  @override
+  String get retake => 'Снимай пак';
+
+  @override
+  String get saving => 'Запазване…';
+
+  @override
+  String get savingAndSharing => 'Запазване и споделяне…';
+
+  @override
+  String get savingPhotoOffline => 'Запазване на снимката офлайн…';
+
+  @override
+  String get notSignedIn => 'Не си влязъл в профила';
+
+  @override
+  String saveFailed(Object error) {
+    return 'Неуспешно запазване: $error';
+  }
+
+  @override
+  String get saveCatch => 'Запази улова';
+
+  @override
+  String get saveChanges => 'Запази промените';
+
+  @override
+  String get saveAndShare => 'Запази и сподели';
+
+  @override
+  String get speciesLabel => 'Вид риба';
+
+  @override
+  String get speciesHint => 'напр. шаран, костур, щука…';
+
+  @override
+  String get weightLabel => 'Тегло';
+
+  @override
+  String get lengthLabel => 'Дължина';
+
+  @override
+  String get locationLabel => 'Място';
+
+  @override
+  String get locationHint => 'По избор (напр. под моста)';
+
+  @override
+  String get optional => 'По избор';
+
+  @override
+  String get kgUnit => 'кг';
+
+  @override
+  String get cmUnit => 'см';
+
+  @override
+  String get weightRangeError => '0,01 – 200 кг';
+
+  @override
+  String get lengthRangeError => '1 – 500 см';
+
+  @override
+  String get catchSavedUploadMayRetry =>
+      'Уловът е запазен ✅ (качването може да се повтори)';
+
+  @override
+  String get catchSavedUploadWillRetry =>
+      'Уловът е запазен ✅ (качването ще се повтори)';
+
+  @override
+  String get catchSavedAndSharedUploadMayRetry =>
+      'Уловът е запазен и споделен ✅ (качването може да се повтори)';
+
+  @override
+  String get catchSavedAndSharedUploadWillRetry =>
+      'Уловът е запазен и споделен ✅ (качването ще се повтори)';
+
+  @override
+  String get requiredField => 'Задължително поле';
+
+  @override
+  String get enterValidWeight => 'Въведи валидно тегло';
+
+  @override
+  String get waterLabel => 'Езеро / Река';
+
+  @override
+  String updateFailed(Object error) {
+    return 'Неуспешно обновяване: $error';
+  }
+
+  @override
+  String get catchDetailsTitle => 'Детайли за улова';
+
+  @override
+  String get catchNoLongerExists => 'Този улов вече не съществува.';
+
+  @override
+  String get catchDeleted => 'Уловът е изтрит';
+
+  @override
+  String deleteFailed(Object error) {
+    return 'Неуспешно изтриване: $error';
+  }
+
+  @override
+  String get createdLabel => 'Създаден';
+
+  @override
+  String get updatedLabel => 'Обновен';
+
+  @override
+  String get unknownValue => '...';
+
+  @override
+  String get addCatchTooltip => 'Добави улов';
+
+  @override
+  String get navFeed => 'Общност';
+
+  @override
+  String get navMyCatches => 'Моите улови';
+
+  @override
+  String get navSettings => 'Настройки';
+
+  @override
+  String get settingsTitle => 'Настройки';
+
+  @override
+  String get signedInAs => 'Вписан като';
+
+  @override
+  String get logout => 'Изход';
+
+  @override
+  String get shareShort => 'Сподели';
+
+  @override
+  String get sharedShort => 'Споделено';
+
+  @override
+  String get cameraTitle => 'Камера';
+
+  @override
+  String get cameraNotAvailable => 'Камерата не е налична';
+
+  @override
+  String get cameraTakePhotoFailed => 'Неуспешно заснемане';
+
+  @override
+  String get galleryOpenFailed => 'Неуспешно отваряне на галерията';
+
+  @override
+  String get moreActions => 'Още действия';
+
+  @override
+  String get sortByDate => 'Дата';
+
+  @override
+  String get sortByKg => 'Тегло (кг)';
+
+  @override
+  String get sortByCm => 'Дължина (см)';
+
+  @override
+  String sortByLabel(Object value) {
+    return 'Сортиране по: $value';
+  }
+}

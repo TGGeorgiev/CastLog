@@ -1,0 +1,142 @@
+{
+  "@@locale": "en",
+
+  "appTitle": "CastLog",
+
+  "feedTitle": "Feed",
+  "myCatchesTitle": "My Catches",
+  "addCatchTitle": "Add Catch",
+  "editCatchTitle": "Edit Catch",
+
+  "continueWithGoogle": "Continue with Google",
+  "loginTitle": "Login",
+  "googleSignInFailed": "Google sign-in failed. Please try again.",
+
+  "retryUploads": "Retry uploads",
+  "retryFinished": "Retry finished",
+  "offlineWillRetryLater": "You look offline — will retry later",
+
+  "deleteCatchTitle": "Delete catch?",
+  "deleteCatchBody": "This action cannot be undone.",
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "edit": "Edit",
+
+  "noCatchesYetTitle": "No catches yet",
+  "noCatchesYetSubtitle": "Tap the + button to take a photo and save your catch.",
+
+  "noPublicCatchesTitle": "No public catches yet",
+  "noPublicCatchesSubtitle": "When someone marks a catch as Public, it will show up here.",
+
+  "caughtOn": "Caught on",
+
+  "shareToFeed": "Share to Feed",
+  "sharing": "Sharing…",
+  "shared": "Shared",
+  "sharedToFeedSuccess": "Shared to Feed ✅",
+  "offlineWillSyncLater": "Looks offline — will sync when connection returns",
+
+  "unknownSpecies": "Unknown",
+  "catchTitleFallback": "Catch",
+
+  "errorGeneric": "Something went wrong. Please try again.",
+  "refresh": "Refresh",
+  "tryAgain": "Try again",
+
+  "photoUnavailable": "Photo unavailable",
+
+  "downloadPhoto": "Download photo",
+  "savingToGallery": "Saving to Gallery…",
+  "savedToGallery": "Saved to Gallery ✅",
+  "galleryPermissionDenied": "Permission required to save to Gallery",
+  "photoUnavailableOffline": "Photo isn’t available offline yet",
+  "saveToGalleryFailed": "Couldn’t save to Gallery",
+  "saveToGalleryFailedWithError": "Couldn’t save to Gallery: {error}",
+  "@saveToGalleryFailedWithError": { "placeholders": { "error": {} } },
+
+  "errorPrefix": "Error: {error}",
+  "@errorPrefix": { "placeholders": { "error": {} } },
+
+  "retryFailed": "Retry failed: {error}",
+  "@retryFailed": { "placeholders": { "error": {} } },
+
+  "shareFailed": "Share failed: {error}",
+  "@shareFailed": { "placeholders": { "error": {} } },
+
+  "selectDate": "Select date",
+  "selectCatchDate": "Select catch date",
+  "pleaseAddPhoto": "Please add a photo",
+
+  "retake": "Retake",
+
+  "saving": "Saving…",
+  "savingAndSharing": "Saving & sharing…",
+  "savingPhotoOffline": "Saving photo offline…",
+
+  "notSignedIn": "Not signed in",
+  "saveFailed": "Save failed: {error}",
+  "@saveFailed": { "placeholders": { "error": {} } },
+
+  "saveCatch": "Save Catch",
+  "saveChanges": "Save changes",
+  "saveAndShare": "Save & Share",
+
+  "speciesLabel": "Species",
+  "speciesHint": "e.g. carp, perch, pike…",
+  "weightLabel": "Weight",
+  "lengthLabel": "Length",
+  "locationLabel": "Location",
+  "locationHint": "Optional (e.g. under the bridge)",
+  "optional": "Optional",
+
+  "kgUnit": "kg",
+  "cmUnit": "cm",
+
+  "weightRangeError": "0.01 – 200 kg",
+  "lengthRangeError": "1 – 500 cm",
+
+  "catchSavedUploadMayRetry": "Catch saved ✅ (upload may retry)",
+  "catchSavedUploadWillRetry": "Catch saved ✅ (upload will retry)",
+  "catchSavedAndSharedUploadMayRetry": "Catch saved & shared ✅ (upload may retry)",
+  "catchSavedAndSharedUploadWillRetry": "Catch saved & shared ✅ (upload will retry)",
+
+  "requiredField": "Required",
+  "enterValidWeight": "Enter valid weight",
+  "waterLabel": "Lake / River",
+  "updateFailed": "Update failed: {error}",
+  "@updateFailed": { "placeholders": { "error": {} } },
+
+  "catchDetailsTitle": "Catch Details",
+  "catchNoLongerExists": "This catch no longer exists.",
+  "catchDeleted": "Catch deleted",
+  "deleteFailed": "Delete failed: {error}",
+  "@deleteFailed": { "placeholders": { "error": {} } },
+  "createdLabel": "Created",
+  "updatedLabel": "Updated",
+  "unknownValue": "...",
+
+  "addCatchTooltip": "Add catch",
+  "navFeed": "Feed",
+  "navMyCatches": "My Catches",
+  "navSettings": "Settings",
+
+  "settingsTitle": "Settings",
+  "signedInAs": "Signed in as",
+  "logout": "Logout",
+
+  "shareShort": "Share",
+  "sharedShort": "Shared",
+
+  "cameraTitle": "Camera",
+  "cameraNotAvailable": "Camera not available",
+  "cameraTakePhotoFailed": "Failed to take photo",
+  "galleryOpenFailed": "Failed to open gallery",
+
+  "moreActions": "More actions",
+  "sortByDate": "Date",
+  "sortByKg": "Weight (kg)",
+  "sortByCm": "Length (cm)",
+  "sortByLabel": "Sort by: {value}",
+  "@sortByLabel": { "placeholders": { "value": {} } }
+
+}

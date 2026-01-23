@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import 'package:fishlog_app/l10n_gen/app_localizations.dart';
+
 import 'add_catch_screen.dart';
 
 class CatchDetailsScreen extends StatelessWidget {
@@ -12,19 +14,21 @@ class CatchDetailsScreen extends StatelessWidget {
   final DocumentReference<Map<String, dynamic>> catchRef;
 
   Future<bool> _confirmDelete(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
+
     final result = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete catch?'),
-        content: const Text('This cannot be undone.'),
+        title: Text(l10n.deleteCatchTitle),
+        content: Text(l10n.deleteCatchBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete'),
+            child: Text(l10n.delete),
           ),
         ],
       ),
@@ -32,25 +36,29 @@ class CatchDetailsScreen extends StatelessWidget {
     return result ?? false;
   }
 
-  String _fmtTs(dynamic ts) {
+  String _fmtTs(BuildContext context, dynamic ts) {
+    final l10n = AppLocalizations.of(context)!;
+
     if (ts is Timestamp) {
       return ts.toDate().toLocal().toString().split('.').first;
     }
-    return '...';
+    return l10n.unknownValue;
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: catchRef.snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Catch Details')),
+            appBar: AppBar(title: Text(l10n.catchDetailsTitle)),
             body: Center(
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text('Error: ${snapshot.error}'),
+                child: Text(l10n.errorPrefix(snapshot.error.toString())),
               ),
             ),
           );
@@ -68,13 +76,17 @@ class CatchDetailsScreen extends StatelessWidget {
         // If deleted while open
         if (doc == null || !doc.exists || data == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Catch Details')),
-            body: const Center(child: Text('This catch no longer exists.')),
+            appBar: AppBar(title: Text(l10n.catchDetailsTitle)),
+            body: Center(child: Text(l10n.catchNoLongerExists)),
           );
         }
 
-        final species = (data['species'] ?? 'Unknown').toString();
-        final water = (data['water'] ?? '').toString();
+        final speciesRaw = data['species'];
+        final species = (speciesRaw == null || speciesRaw.toString().trim().isEmpty)
+            ? l10n.unknownSpecies
+            : speciesRaw.toString();
+
+        final water = (data['water'] ?? '').toString().trim();
 
         final weightKgRaw = data['weightKg'];
         final weightKg = (weightKgRaw is num) ? weightKgRaw.toDouble() : null;
@@ -82,16 +94,16 @@ class CatchDetailsScreen extends StatelessWidget {
         final lengthCmRaw = data['lengthCm'];
         final lengthCm = (lengthCmRaw is num) ? lengthCmRaw.toDouble() : null;
 
-        final createdAtText = _fmtTs(data['createdAt']);
+        final createdAtText = _fmtTs(context, data['createdAt']);
         final updatedAtText =
-            data['updatedAt'] != null ? _fmtTs(data['updatedAt']) : null;
+            data['updatedAt'] != null ? _fmtTs(context, data['updatedAt']) : null;
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Catch Details'),
+            title: Text(l10n.catchDetailsTitle),
             actions: [
               IconButton(
-                tooltip: 'Edit',
+                tooltip: l10n.edit,
                 icon: const Icon(Icons.edit),
                 onPressed: () {
                   Navigator.of(context).push(
@@ -105,7 +117,7 @@ class CatchDetailsScreen extends StatelessWidget {
                 },
               ),
               IconButton(
-                tooltip: 'Delete',
+                tooltip: l10n.delete,
                 icon: const Icon(Icons.delete),
                 onPressed: () async {
                   final ok = await _confirmDelete(context);
@@ -116,12 +128,12 @@ class CatchDetailsScreen extends StatelessWidget {
                     if (!context.mounted) return;
                     Navigator.of(context).pop();
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Catch deleted')),
+                      SnackBar(content: Text(l10n.catchDeleted)),
                     );
                   } catch (e) {
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Delete failed: $e')),
+                      SnackBar(content: Text(l10n.deleteFailed(e.toString()))),
                     );
                   }
                 },
@@ -144,13 +156,21 @@ class CatchDetailsScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         if (weightKg != null)
-                          Text('Weight: ${weightKg.toStringAsFixed(2)} kg'),
+                          Text(
+                            '${l10n.weightLabel}: ${weightKg.toStringAsFixed(2)} ${l10n.kgUnit}',
+                          ),
                         if (lengthCm != null)
-                          Text('Length: ${lengthCm.toStringAsFixed(1)} cm'),
-                        if (water.isNotEmpty) Text('Water: $water'),
+                          Text(
+                            '${l10n.lengthLabel}: ${lengthCm.toStringAsFixed(1)} ${l10n.cmUnit}',
+                          ),
+                        if (water.isNotEmpty)
+                          Text(
+                            '${l10n.waterLabel}: $water',
+                          ),
                         const SizedBox(height: 12),
-                        Text('Created: $createdAtText'),
-                        if (updatedAtText != null) Text('Updated: $updatedAtText'),
+                        Text('${l10n.createdLabel}: $createdAtText'),
+                        if (updatedAtText != null)
+                          Text('${l10n.updatedLabel}: $updatedAtText'),
                       ],
                     ),
                   ),
@@ -168,7 +188,7 @@ class CatchDetailsScreen extends StatelessWidget {
                     );
                   },
                   icon: const Icon(Icons.edit),
-                  label: const Text('Edit'),
+                  label: Text(l10n.edit),
                 ),
               ],
             ),

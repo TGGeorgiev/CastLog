@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import 'package:fishlog_app/l10n_gen/app_localizations.dart';
+
 class EditCatchScreen extends StatefulWidget {
   const EditCatchScreen({
     super.key,
@@ -53,28 +55,47 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
     super.dispose();
   }
 
+  double? _parseKg(String raw) {
+    final s = raw.trim().replaceAll(',', '.');
+    if (s.isEmpty) return null;
+    return double.tryParse(s);
+  }
+
+  int? _parseCm(String raw) {
+    final s = raw.trim().replaceAll(',', '.');
+    if (s.isEmpty) return null;
+    final v = double.tryParse(s);
+    if (v == null) return null;
+    return v.round();
+  }
+
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    final l10n = AppLocalizations.of(context)!;
+
+    if (!(_formKey.currentState?.validate() ?? false)) return;
 
     setState(() => _saving = true);
 
     try {
-      final weight = double.parse(_weightCtrl.text);
-      final length = double.tryParse(_lengthCtrl.text);
+      final weight = _parseKg(_weightCtrl.text);
+      final length = _parseCm(_lengthCtrl.text);
 
       await widget.catchRef.update({
-        'species': _speciesCtrl.text.trim(),
+        'species': _speciesCtrl.text.trim().isEmpty
+            ? null
+            : _speciesCtrl.text.trim(),
         'weightKg': weight,
         'lengthCm': length,
-        'water': _waterCtrl.text.trim(),
+        'water': _waterCtrl.text.trim().isEmpty ? null : _waterCtrl.text.trim(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
       if (!mounted) return;
       Navigator.of(context).pop();
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Update failed: $e')),
+        SnackBar(content: Text(l10n.updateFailed(e.toString()))),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -83,9 +104,11 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Edit Catch'),
+        title: Text(l10n.editCatchTitle),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -95,30 +118,43 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
             children: [
               TextFormField(
                 controller: _speciesCtrl,
-                decoration: const InputDecoration(labelText: 'Fish species'),
+                decoration: InputDecoration(
+                  labelText: l10n.speciesLabel,
+                  hintText: l10n.speciesHint,
+                ),
                 validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Required' : null,
+                    (v == null || v.trim().isEmpty) ? l10n.requiredField : null,
               ),
               TextFormField(
                 controller: _weightCtrl,
-                decoration: const InputDecoration(labelText: 'Weight (kg)'),
+                decoration: InputDecoration(
+                  labelText: l10n.weightLabel,
+                  suffixText: l10n.kgUnit,
+                ),
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 validator: (v) {
-                  final val = double.tryParse(v ?? '');
-                  if (val == null || val <= 0) return 'Enter valid weight';
+                  final val = _parseKg(v ?? '');
+                  if (val == null || val <= 0) return l10n.enterValidWeight;
                   return null;
                 },
               ),
               TextFormField(
                 controller: _lengthCtrl,
-                decoration: const InputDecoration(labelText: 'Length (cm)'),
+                decoration: InputDecoration(
+                  labelText: l10n.lengthLabel,
+                  suffixText: l10n.cmUnit,
+                  hintText: l10n.optional,
+                ),
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
               ),
               TextFormField(
                 controller: _waterCtrl,
-                decoration: const InputDecoration(labelText: 'Lake / River'),
+                decoration: InputDecoration(
+                  labelText: l10n.waterLabel,
+                  hintText: l10n.optional,
+                ),
               ),
               const SizedBox(height: 24),
               FilledButton(
@@ -129,7 +165,7 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Save changes'),
+                    : Text(l10n.saveChanges),
               ),
             ],
           ),

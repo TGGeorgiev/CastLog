@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'package:fishlog_app/l10n_gen/app_localizations.dart';
+
 import 'camera_capture_screen.dart';
 import 'upload_queue_service.dart';
 
@@ -43,7 +45,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   bool _saving = false;
   String? _status;
 
-  String? _localImagePath; // chosen/retaken in this session
+  String? _localImagePath;
   String? _existingPhotoUrl;
 
   @override
@@ -116,8 +118,10 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     return v.round();
   }
 
-  String _formatDate(DateTime? d) {
-    if (d == null) return 'Select date';
+  String _formatDate(BuildContext context, DateTime? d) {
+    final l10n = AppLocalizations.of(context)!;
+    if (d == null) return l10n.selectDate;
+
     final y = d.year.toString().padLeft(4, '0');
     final m = d.month.toString().padLeft(2, '0');
     final day = d.day.toString().padLeft(2, '0');
@@ -126,13 +130,15 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
 
   Future<void> _pickCaughtDate() async {
     final now = DateTime.now();
-    final initial = _caughtDate ?? DateTime(now.year, now.month, now.day);
+    final today = DateTime(now.year, now.month, now.day);
+
+    final initial = _caughtDate ?? today;
 
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
       firstDate: DateTime(2000),
-      lastDate: DateTime(now.year + 1),
+      lastDate: today, // ✅ blocks future dates
     );
 
     if (picked == null) return;
@@ -157,6 +163,8 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   }
 
   Widget _buildPhotoBlock() {
+    final l10n = AppLocalizations.of(context)!;
+
     final hasLocal = _localImagePath != null && _localImagePath!.isNotEmpty;
     final hasRemote =
         _existingPhotoUrl != null && _existingPhotoUrl!.isNotEmpty;
@@ -196,7 +204,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                   child: FilledButton.tonalIcon(
                     onPressed: _saving ? null : _retakePhoto,
                     icon: const Icon(Icons.photo_camera),
-                    label: const Text('Retake'),
+                    label: Text(l10n.retake),
                   ),
                 ),
               ],
@@ -208,21 +216,28 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     );
   }
 
-  Future<void> _save() async {
+  void _fireAndForget(Future<void> f) {
+    f.catchError((_) {});
+  }
+
+  Future<void> _save({required bool makePublic}) async {
+    final l10n = AppLocalizations.of(context)!;
+
     if (_saving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     if (_caughtDate == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Select catch date')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.selectCatchDate)),
+      );
       return;
     }
 
-    // New catch requires a photo (camera-first app)
     if (!widget.isEdit &&
         (_localImagePath == null || _localImagePath!.isEmpty)) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Please add a photo')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.pleaseAddPhoto)),
+      );
       return;
     }
 
@@ -230,12 +245,12 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
 
     setState(() {
       _saving = true;
-      _status = null;
+      _status = makePublic ? l10n.savingAndSharing : l10n.saving;
     });
 
     try {
       final user = FirebaseAuth.instance.currentUser;
-      if (user == null) throw Exception('Not signed in');
+      if (user == null) throw Exception(l10n.notSignedIn);
 
       final species = _speciesCtrl.text.trim();
       final location = _locationCtrl.text.trim();
@@ -243,52 +258,62 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       final lengthCm = _parseCm(_lengthCtrl.text);
       final caughtAt = Timestamp.fromDate(_caughtDate!);
 
-      final localChosenPath = _localImagePath;
+      final chosenPath = _localImagePath;
 
       if (widget.isEdit) {
-        // EDIT: Update fields immediately; if photo changed, queue upload
         final catchId = widget.catchRef!.id;
 
-        await widget.catchRef!.update({
+        _fireAndForget(widget.catchRef!.update({
           'species': species.isEmpty ? null : species,
           'weightKg': weightKg,
           'lengthCm': lengthCm,
           'location': location.isEmpty ? null : location,
           'caughtAt': caughtAt,
+          'isPublic': makePublic,
           'updatedAt': FieldValue.serverTimestamp(),
-        });
+        }));
 
-        if (localChosenPath != null && localChosenPath.isNotEmpty) {
-          _setStatus('Queuing upload…');
-          final persisted = await UploadQueueService.instance
-              .persistImageToAppDir(catchId: catchId, sourcePath: localChosenPath);
+        if (chosenPath != null && chosenPath.isNotEmpty) {
+          _setStatus(l10n.savingPhotoOffline);
+
+          final persisted =
+              await UploadQueueService.instance.persistImageToAppDir(
+            catchId: catchId,
+            sourcePath: chosenPath,
+          );
 
           await UploadQueueService.instance.enqueue(
             catchId: catchId,
             localPath: persisted,
           );
 
-          await widget.catchRef!.update({
+          _fireAndForget(widget.catchRef!.update({
             'uploadStatus': 'pending',
             'lastUploadError': FieldValue.delete(),
+            'hasPhoto': false,
+            'photoUrl': null,
+            'photoPath': null,
             'updatedAt': FieldValue.serverTimestamp(),
-          });
+          }));
 
-          // best-effort immediate attempt
-          _setStatus('Uploading…');
-          await UploadQueueService.instance.processQueue();
+          UploadQueueService.instance.processQueue();
         }
 
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Catch updated ✅')),
+          SnackBar(
+            content: Text(
+              makePublic
+                  ? l10n.catchSavedAndSharedUploadMayRetry
+                  : l10n.catchSavedUploadMayRetry,
+            ),
+          ),
         );
       } else {
-        // NEW: create doc first (offline-safe), then queue upload
         final docRef = FirebaseFirestore.instance.collection('catches').doc();
         final catchId = docRef.id;
 
-        await docRef.set({
+        _fireAndForget(docRef.set({
           'uid': user.uid,
           'species': species.isEmpty ? null : species,
           'weightKg': weightKg,
@@ -297,39 +322,46 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
           'caughtAt': caughtAt,
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
-          'isPublic': false,
-
-          // upload state
+          'isPublic': makePublic,
           'hasPhoto': false,
           'photoPath': null,
           'photoUrl': null,
           'uploadStatus': 'pending',
-        });
+        }));
 
-        _setStatus('Saving photo offline…');
-        final persisted = await UploadQueueService.instance
-            .persistImageToAppDir(catchId: catchId, sourcePath: localChosenPath!);
+        _setStatus(l10n.savingPhotoOffline);
+
+        final persisted =
+            await UploadQueueService.instance.persistImageToAppDir(
+          catchId: catchId,
+          sourcePath: chosenPath!,
+        );
 
         await UploadQueueService.instance.enqueue(
           catchId: catchId,
           localPath: persisted,
         );
 
-        // best-effort immediate attempt
-        _setStatus('Uploading…');
-        await UploadQueueService.instance.processQueue();
+        UploadQueueService.instance.processQueue();
 
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Catch saved ✅ (upload may continue)')),
+          SnackBar(
+            content: Text(
+              makePublic
+                  ? l10n.catchSavedAndSharedUploadWillRetry
+                  : l10n.catchSavedUploadWillRetry,
+            ),
+          ),
         );
       }
 
       if (!mounted) return;
       Navigator.of(context).pop();
     } catch (e) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Save failed: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.saveFailed(e.toString()))),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -342,8 +374,10 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.isEdit ? 'Edit Catch' : 'Add Catch';
-    final saveText = widget.isEdit ? 'Save changes' : 'Save Catch';
+    final l10n = AppLocalizations.of(context)!;
+
+    final title = widget.isEdit ? l10n.editCatchTitle : l10n.addCatchTitle;
+    final saveText = widget.isEdit ? l10n.saveChanges : l10n.saveCatch;
 
     return WillPopScope(
       onWillPop: () async => !_saving,
@@ -361,29 +395,26 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
               child: ListView(
                 children: [
                   _buildPhotoBlock(),
-
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Caught on'),
-                    subtitle: Text(_formatDate(_caughtDate)),
+                    title: Text(l10n.caughtOn),
+                    subtitle: Text(_formatDate(context, _caughtDate)),
                     trailing: const Icon(Icons.calendar_month),
                     onTap: _pickCaughtDate,
                   ),
                   const SizedBox(height: 8),
-
                   TextFormField(
                     controller: _speciesCtrl,
                     focusNode: _speciesFocus,
                     textInputAction: TextInputAction.next,
                     onFieldSubmitted: (_) =>
                         FocusScope.of(context).requestFocus(_weightFocus),
-                    decoration: const InputDecoration(
-                      labelText: 'Species',
-                      hintText: 'e.g. carp, perch, pike…',
+                    decoration: InputDecoration(
+                      labelText: l10n.speciesLabel,
+                      hintText: l10n.speciesHint,
                     ),
                     maxLength: 60,
                   ),
-
                   TextFormField(
                     controller: _weightCtrl,
                     focusNode: _weightFocus,
@@ -392,19 +423,18 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                         FocusScope.of(context).requestFocus(_lengthFocus),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'Weight',
-                      hintText: 'Optional',
-                      suffixText: 'kg',
+                    decoration: InputDecoration(
+                      labelText: l10n.weightLabel,
+                      hintText: l10n.optional,
+                      suffixText: l10n.kgUnit,
                     ),
                     validator: (v) {
                       final kg = _parseKg(v ?? '');
                       if (kg == null) return null;
-                      if (kg < 0.01 || kg > 200) return '0.01 – 200 kg';
+                      if (kg < 0.01 || kg > 200) return l10n.weightRangeError;
                       return null;
                     },
                   ),
-
                   TextFormField(
                     controller: _lengthCtrl,
                     focusNode: _lengthFocus,
@@ -412,33 +442,30 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     onFieldSubmitted: (_) =>
                         FocusScope.of(context).requestFocus(_locationFocus),
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Length',
-                      hintText: 'Optional',
-                      suffixText: 'cm',
+                    decoration: InputDecoration(
+                      labelText: l10n.lengthLabel,
+                      hintText: l10n.optional,
+                      suffixText: l10n.cmUnit,
                     ),
                     validator: (v) {
                       final cm = _parseCm(v ?? '');
                       if (cm == null) return null;
-                      if (cm < 1 || cm > 500) return '1 – 500 cm';
+                      if (cm < 1 || cm > 500) return l10n.lengthRangeError;
                       return null;
                     },
                   ),
-
                   TextFormField(
                     controller: _locationCtrl,
                     focusNode: _locationFocus,
                     textInputAction: TextInputAction.done,
                     onFieldSubmitted: (_) => FocusScope.of(context).unfocus(),
-                    decoration: const InputDecoration(
-                      labelText: 'Location',
-                      hintText: 'Optional (e.g. under the bridge)',
+                    decoration: InputDecoration(
+                      labelText: l10n.locationLabel,
+                      hintText: l10n.locationHint,
                     ),
                     maxLength: 80,
                   ),
-
                   const SizedBox(height: 16),
-
                   if (_saving) ...[
                     Row(
                       children: [
@@ -448,15 +475,31 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
                         const SizedBox(width: 12),
-                        Expanded(child: Text(_status ?? 'Saving…')),
+                        Expanded(child: Text(_status ?? l10n.saving)),
                       ],
                     ),
                     const SizedBox(height: 12),
                   ],
-
-                  FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: Text(saveText),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed:
+                              _saving ? null : () => _save(makePublic: false),
+                          icon: const Icon(Icons.save_outlined),
+                          label: Text(saveText),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed:
+                              _saving ? null : () => _save(makePublic: true),
+                          icon: const Icon(Icons.public),
+                          label: Text(l10n.saveAndShare),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

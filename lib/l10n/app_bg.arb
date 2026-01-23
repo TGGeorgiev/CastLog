@@ -1,0 +1,142 @@
+﻿{
+  "@@locale": "bg",
+
+  "appTitle": "CastLog",
+
+  "feedTitle": "Общност",
+  "myCatchesTitle": "Моите улови",
+  "addCatchTitle": "Добави улов",
+  "editCatchTitle": "Редакция на улов",
+
+  "continueWithGoogle": "Продължи с Google",
+  "loginTitle": "Вход",
+  "googleSignInFailed": "Неуспешен вход с Google. Опитай отново.",
+
+  "retryUploads": "Повтори качванията",
+  "retryFinished": "Повторението приключи",
+  "offlineWillRetryLater": "Изглежда си офлайн — ще опита по-късно",
+
+  "deleteCatchTitle": "Да изтрия ли улова?",
+  "deleteCatchBody": "Действието не може да се върне назад.",
+  "cancel": "Отказ",
+  "delete": "Изтрий",
+  "edit": "Редакция",
+
+  "noCatchesYetTitle": "Няма улови",
+  "noCatchesYetSubtitle": "Натисни +, за да снимаш и запазиш улов.",
+
+  "noPublicCatchesTitle": "Няма публични улови",
+  "noPublicCatchesSubtitle": "Когато някой отбележи улов като публичен, ще се показва тук.",
+
+  "caughtOn": "Уловен на",
+
+  "shareToFeed": "Сподели в общността",
+  "sharing": "Споделяне…",
+  "shared": "Споделено",
+  "sharedToFeedSuccess": "Споделено в общността ✅",
+  "offlineWillSyncLater": "Офлайн си — ще се синхронизира при връзка",
+
+  "unknownSpecies": "Неизвестно",
+  "catchTitleFallback": "Улов",
+
+  "errorGeneric": "Възникна проблем. Опитай отново.",
+  "refresh": "Обнови",
+  "tryAgain": "Опитай пак",
+
+  "photoUnavailable": "Снимката не е налична",
+
+  "downloadPhoto": "Свали снимката",
+  "savingToGallery": "Запазване в Галерия…",
+  "savedToGallery": "Запазено в Галерия ✅",
+  "galleryPermissionDenied": "Нужно е разрешение за запазване в Галерия",
+  "photoUnavailableOffline": "Снимката още не е налична офлайн",
+  "saveToGalleryFailed": "Неуспешно запазване в Галерия",
+  "saveToGalleryFailedWithError": "Неуспешно запазване в Галерия: {error}",
+  "@saveToGalleryFailedWithError": { "placeholders": { "error": {} } },
+
+  "errorPrefix": "Грешка: {error}",
+  "@errorPrefix": { "placeholders": { "error": {} } },
+
+  "retryFailed": "Неуспешно повторение: {error}",
+  "@retryFailed": { "placeholders": { "error": {} } },
+
+  "shareFailed": "Неуспешно споделяне: {error}",
+  "@shareFailed": { "placeholders": { "error": {} } },
+
+  "selectDate": "Избери дата",
+  "selectCatchDate": "Избери дата на улова",
+  "pleaseAddPhoto": "Моля, добави снимка",
+
+  "retake": "Снимай пак",
+
+  "saving": "Запазване…",
+  "savingAndSharing": "Запазване и споделяне…",
+  "savingPhotoOffline": "Запазване на снимката офлайн…",
+
+  "notSignedIn": "Не си влязъл в профила",
+  "saveFailed": "Неуспешно запазване: {error}",
+  "@saveFailed": { "placeholders": { "error": {} } },
+
+  "saveCatch": "Запази улова",
+  "saveChanges": "Запази промените",
+  "saveAndShare": "Запази и сподели",
+
+  "speciesLabel": "Вид риба",
+  "speciesHint": "напр. шаран, костур, щука…",
+  "weightLabel": "Тегло",
+  "lengthLabel": "Дължина",
+  "locationLabel": "Място",
+  "locationHint": "По избор (напр. под моста)",
+  "optional": "По избор",
+
+  "kgUnit": "кг",
+  "cmUnit": "см",
+
+  "weightRangeError": "0,01 – 200 кг",
+  "lengthRangeError": "1 – 500 см",
+
+  "catchSavedUploadMayRetry": "Уловът е запазен ✅ (качването може да се повтори)",
+  "catchSavedUploadWillRetry": "Уловът е запазен ✅ (качването ще се повтори)",
+  "catchSavedAndSharedUploadMayRetry": "Уловът е запазен и споделен ✅ (качването може да се повтори)",
+  "catchSavedAndSharedUploadWillRetry": "Уловът е запазен и споделен ✅ (качването ще се повтори)",
+
+  "requiredField": "Задължително поле",
+  "enterValidWeight": "Въведи валидно тегло",
+  "waterLabel": "Езеро / Река",
+  "updateFailed": "Неуспешно обновяване: {error}",
+  "@updateFailed": { "placeholders": { "error": {} } },
+
+  "catchDetailsTitle": "Детайли за улова",
+  "catchNoLongerExists": "Този улов вече не съществува.",
+  "catchDeleted": "Уловът е изтрит",
+  "deleteFailed": "Неуспешно изтриване: {error}",
+  "@deleteFailed": { "placeholders": { "error": {} } },
+  "createdLabel": "Създаден",
+  "updatedLabel": "Обновен",
+  "unknownValue": "...",
+
+  "addCatchTooltip": "Добави улов",
+  "navFeed": "Общност",
+  "navMyCatches": "Моите улови",
+  "navSettings": "Настройки",
+
+  "settingsTitle": "Настройки",
+  "signedInAs": "Вписан като",
+  "logout": "Изход",
+
+  "shareShort": "Сподели",
+  "sharedShort": "Споделено",
+
+  "cameraTitle": "Камера",
+  "cameraNotAvailable": "Камерата не е налична",
+  "cameraTakePhotoFailed": "Неуспешно заснемане",
+  "galleryOpenFailed": "Неуспешно отваряне на галерията",
+
+  "moreActions": "Още действия",
+  "sortByDate": "Дата",
+  "sortByKg": "Тегло (кг)",
+  "sortByCm": "Дължина (см)",
+  "sortByLabel": "Сортиране по: {value}",
+  "@sortByLabel": { "placeholders": { "value": {} } }
+
+}

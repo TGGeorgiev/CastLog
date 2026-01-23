@@ -1,0 +1,10 @@
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+
+# Generate to a real folder in lib (works on new Flutter; no flutter_gen import needed)
+output-dir: lib/l10n_gen
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+
+nullable-getter: false
+untranslated-messages-file: untranslated.txt

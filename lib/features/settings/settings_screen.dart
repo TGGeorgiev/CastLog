@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'package:fishlog_app/l10n_gen/app_localizations.dart';
+
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -21,11 +23,12 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final user = FirebaseAuth.instance.currentUser;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings'),
+        title: Text(l10n.settingsTitle),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -34,18 +37,17 @@ class SettingsScreen extends StatelessWidget {
           children: [
             if (user != null) ...[
               Text(
-                'Signed in as',
+                l10n.signedInAs,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 4),
               Text(user.email ?? user.uid),
               const SizedBox(height: 24),
             ],
-
             FilledButton.icon(
               onPressed: () => _logout(context),
               icon: const Icon(Icons.logout),
-              label: const Text('Logout'),
+              label: Text(l10n.logout),
               style: FilledButton.styleFrom(
                 backgroundColor: Colors.red,
               ),

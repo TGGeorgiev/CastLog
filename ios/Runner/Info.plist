@@ -45,5 +45,13 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+
+	<!-- Save photo to Gallery -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>CastLog needs permission to save photos to your library.</string>
+
+	<!-- Pick photo from Gallery -->
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>CastLog needs access to your photo library to choose a photo.</string>
 </dict>
 </plist>
