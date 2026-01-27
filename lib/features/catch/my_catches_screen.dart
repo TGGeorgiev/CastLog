@@ -27,7 +27,7 @@ class MyCatchesScreen extends StatefulWidget {
 class _MyCatchesScreenState extends State<MyCatchesScreen> {
   bool _retrying = false;
 
-  // Track share action per catchId so UI can disable the button
+  // Track share/unshare action per catchId so UI can disable the button/menu item
   final Set<String> _sharingIds = <String>{};
 
   // Track download action per catchId so UI can disable the menu item / show spinner
@@ -120,8 +120,7 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
     if (location.isNotEmpty) parts.add(location);
 
     // If everything is missing (rare), hide line
-    final hasAny =
-        (weight is num) || (length is num) || location.isNotEmpty;
+    final hasAny = (weight is num) || (length is num) || location.isNotEmpty;
     return hasAny ? parts.join(' • ') : '';
   }
 
@@ -179,6 +178,30 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
     return result ?? false;
   }
 
+  Future<bool> _confirmUnshare(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.unshareCatchTitle),
+        content: Text(l10n.unshareCatchBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.unshare),
+          ),
+        ],
+      ),
+    );
+
+    return result ?? false;
+  }
+
   Future<void> _shareToFeed({
     required DocumentReference<Map<String, dynamic>> ref,
     required String catchId,
@@ -216,6 +239,43 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
     }
   }
 
+  Future<void> _unshareFromFeed({
+    required DocumentReference<Map<String, dynamic>> ref,
+    required String catchId,
+  }) async {
+    final l10n = AppLocalizations.of(context)!;
+
+    if (_sharingIds.contains(catchId)) return;
+    setState(() => _sharingIds.add(catchId));
+
+    try {
+      await _withTimeout<void>(
+        ref.update({
+          'isPublic': false,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }),
+        const Duration(seconds: 10),
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.unsharedFromFeedSuccess)),
+      );
+    } on TimeoutException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.offlineWillSyncLater)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.unshareFailed(e.toString()))),
+      );
+    } finally {
+      if (mounted) setState(() => _sharingIds.remove(catchId));
+    }
+  }
+
   Future<void> _downloadPhotoToGallery({
     required String catchId,
     required Map<String, dynamic> data,
@@ -239,12 +299,20 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
           (data['photoFilePath'] as String?) ??
           (data['localPath'] as String?);
 
+      final caughtAtTs = data['caughtAt'];
+      DateTime? takenAt;
+      if (caughtAtTs is Timestamp) {
+        takenAt = caughtAtTs.toDate();
+      }
+
       final result = await SaveToGalleryService.instance.savePhoto(
         context: context,
         fileNameBase: 'castlog_$catchId',
         localPath: localPath,
         photoUrl: photoUrl,
+        takenAt: takenAt,
       );
+
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -303,7 +371,9 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
                 return const SizedBox(
                   width: 48,
                   height: 48,
-                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  child: Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
                 );
               },
               errorBuilder: (_, __, ___) {
@@ -338,7 +408,9 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
               shape: BoxShape.circle,
-              boxShadow: const [BoxShadow(blurRadius: 6, offset: Offset(0, 2))],
+              boxShadow: const [
+                BoxShadow(blurRadius: 6, offset: Offset(0, 2)),
+              ],
             ),
             child: Icon(badge, size: 16),
           ),
@@ -527,8 +599,6 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-
-                // ✅ A) Info line first, then date, then Share button
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -557,7 +627,6 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
                     ),
                   ],
                 ),
-
                 trailing: PopupMenuButton<String>(
                   onSelected: (value) async {
                     if (value == 'edit') {
@@ -574,6 +643,14 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
                       await _downloadPhotoToGallery(
                         catchId: doc.id,
                         data: data,
+                      );
+                    } else if (value == 'unshare') {
+                      final ok = await _confirmUnshare(context);
+                      if (!ok) return;
+
+                      await _unshareFromFeed(
+                        ref: doc.reference,
+                        catchId: doc.id,
                       );
                     } else if (value == 'delete') {
                       final ok = await _confirmDelete(context);
@@ -601,10 +678,29 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
                         ],
                       ),
                     ),
+                    if (isPublic)
+                      PopupMenuItem(
+                        value: 'unshare',
+                        enabled: !isBusyShare,
+                        child: Row(
+                          children: [
+                            const Icon(Icons.visibility_off, size: 18),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text(l10n.unshare)),
+                            if (isBusyShare) ...[
+                              const SizedBox(width: 10),
+                              const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     PopupMenuItem(value: 'delete', child: Text(l10n.delete)),
                   ],
                 ),
-
                 onTap: () {
                   Navigator.push(
                     context,

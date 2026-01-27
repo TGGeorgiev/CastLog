@@ -4,6 +4,8 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:fishlog_app/l10n_gen/app_localizations.dart';
+
 class CameraCaptureScreen extends StatefulWidget {
   const CameraCaptureScreen({super.key});
 
@@ -101,6 +103,8 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
   }
 
   Future<void> _takePhoto() async {
+    final l10n = AppLocalizations.of(context)!;
+
     final ctrl = _controller;
     if (ctrl == null || !ctrl.value.isInitialized) return;
     if (_takingPhoto) return;
@@ -116,7 +120,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to take photo')),
+        SnackBar(content: Text(l10n.cameraTakePhotoFailed)),
       );
     } finally {
       if (mounted) setState(() => _takingPhoto = false);
@@ -124,6 +128,8 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
   }
 
   Future<void> _pickFromGallery() async {
+    final l10n = AppLocalizations.of(context)!;
+
     try {
       final xfile = await _picker.pickImage(
         source: ImageSource.gallery,
@@ -139,7 +145,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to open gallery')),
+        SnackBar(content: Text(l10n.galleryOpenFailed)),
       );
     }
   }
@@ -152,6 +158,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final ctrl = _controller;
 
     if (_initializing) {
@@ -169,13 +176,13 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
         appBar: AppBar(
           backgroundColor: Colors.black,
           foregroundColor: Colors.white,
-          title: const Text('Camera'),
+          title: Text(l10n.cameraTitle),
         ),
-        body: const SafeArea(
+        body: SafeArea(
           child: Center(
             child: Text(
-              'Camera not available',
-              style: TextStyle(color: Colors.white),
+              l10n.cameraNotAvailable,
+              style: const TextStyle(color: Colors.white),
             ),
           ),
         ),
@@ -254,8 +261,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                               File(_lastThumbPath!),
                               fit: BoxFit.cover,
                             )
-                          : const Icon(Icons.photo_library,
-                              color: Colors.white),
+                          : const Icon(Icons.photo_library, color: Colors.white),
                     ),
                   ),
 

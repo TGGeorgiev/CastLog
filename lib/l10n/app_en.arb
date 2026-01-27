@@ -95,10 +95,10 @@
   "weightRangeError": "0.01 – 200 kg",
   "lengthRangeError": "1 – 500 cm",
 
-  "catchSavedUploadMayRetry": "Catch saved ✅ (upload may retry)",
-  "catchSavedUploadWillRetry": "Catch saved ✅ (upload will retry)",
-  "catchSavedAndSharedUploadMayRetry": "Catch saved & shared ✅ (upload may retry)",
-  "catchSavedAndSharedUploadWillRetry": "Catch saved & shared ✅ (upload will retry)",
+  "catchSavedUploadMayRetry": "Catch saved ✅",
+  "catchSavedUploadWillRetry": "Catch saved ✅.The photo will upload when connection is available.",
+  "catchSavedAndSharedUploadMayRetry": "Catch saved & shared ✅",
+  "catchSavedAndSharedUploadWillRetry": "Catch saved & shared ✅.The photo will upload when connection is available.",
 
   "requiredField": "Required",
   "enterValidWeight": "Enter valid weight",
@@ -137,6 +137,14 @@
   "sortByKg": "Weight (kg)",
   "sortByCm": "Length (cm)",
   "sortByLabel": "Sort by: {value}",
-  "@sortByLabel": { "placeholders": { "value": {} } }
+  "@sortByLabel": { "placeholders": { "value": {} } },
+
+  "unshare": "Stop sharing",
+  "unshareCatchTitle": "Stop sharing?",
+  "unshareCatchBody": "This catch will be removed from the Feed.",
+  "unsharedFromFeedSuccess": "Catch is no longer shared.",
+  "unshareFailed": "Failed to stop sharing: {error}",
+  "@unshareFailed": { "placeholders": { "error": {} } }
+
 
 }

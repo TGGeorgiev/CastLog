@@ -217,20 +217,19 @@ class AppLocalizationsBg extends AppLocalizations {
   String get lengthRangeError => '1 – 500 см';
 
   @override
-  String get catchSavedUploadMayRetry =>
-      'Уловът е запазен ✅ (качването може да се повтори)';
+  String get catchSavedUploadMayRetry => 'Уловът е запазен ✅';
 
   @override
   String get catchSavedUploadWillRetry =>
-      'Уловът е запазен ✅ (качването ще се повтори)';
+      'Уловът е запазен ✅.Снимката ще се качи, когато има интернет връзка.';
 
   @override
   String get catchSavedAndSharedUploadMayRetry =>
-      'Уловът е запазен и споделен ✅ (качването може да се повтори)';
+      'Уловът е запазен и споделен ✅';
 
   @override
   String get catchSavedAndSharedUploadWillRetry =>
-      'Уловът е запазен и споделен ✅ (качването ще се повтори)';
+      'Уловът е запазен и споделен ✅.Снимката ще се качи, когато има интернет връзка.';
 
   @override
   String get requiredField => 'Задължително поле';
@@ -323,5 +322,22 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String sortByLabel(Object value) {
     return 'Сортиране по: $value';
+  }
+
+  @override
+  String get unshare => 'Спри споделянето';
+
+  @override
+  String get unshareCatchTitle => 'Спиране на споделянето?';
+
+  @override
+  String get unshareCatchBody => 'Този улов ще бъде премахнат от Общността.';
+
+  @override
+  String get unsharedFromFeedSuccess => 'Уловът вече не е споделен.';
+
+  @override
+  String unshareFailed(Object error) {
+    return 'Неуспешно спиране на споделянето: $error';
   }
 }

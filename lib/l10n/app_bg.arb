@@ -95,10 +95,10 @@
   "weightRangeError": "0,01 – 200 кг",
   "lengthRangeError": "1 – 500 см",
 
-  "catchSavedUploadMayRetry": "Уловът е запазен ✅ (качването може да се повтори)",
-  "catchSavedUploadWillRetry": "Уловът е запазен ✅ (качването ще се повтори)",
-  "catchSavedAndSharedUploadMayRetry": "Уловът е запазен и споделен ✅ (качването може да се повтори)",
-  "catchSavedAndSharedUploadWillRetry": "Уловът е запазен и споделен ✅ (качването ще се повтори)",
+  "catchSavedUploadMayRetry": "Уловът е запазен ✅",
+  "catchSavedUploadWillRetry": "Уловът е запазен ✅.Снимката ще се качи, когато има интернет връзка.",
+  "catchSavedAndSharedUploadMayRetry": "Уловът е запазен и споделен ✅",
+  "catchSavedAndSharedUploadWillRetry": "Уловът е запазен и споделен ✅.Снимката ще се качи, когато има интернет връзка.",
 
   "requiredField": "Задължително поле",
   "enterValidWeight": "Въведи валидно тегло",
@@ -137,6 +137,13 @@
   "sortByKg": "Тегло (кг)",
   "sortByCm": "Дължина (см)",
   "sortByLabel": "Сортиране по: {value}",
-  "@sortByLabel": { "placeholders": { "value": {} } }
+  "@sortByLabel": { "placeholders": { "value": {} } },
+
+  "unshare": "Спри споделянето",
+  "unshareCatchTitle": "Спиране на споделянето?",
+  "unshareCatchBody": "Този улов ще бъде премахнат от Общността.",
+  "unsharedFromFeedSuccess": "Уловът вече не е споделен.",
+  "unshareFailed": "Неуспешно спиране на споделянето: {error}",
+  "@unshareFailed": { "placeholders": { "error": {} } }
 
 }

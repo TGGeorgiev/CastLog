@@ -349,8 +349,8 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
           SnackBar(
             content: Text(
               makePublic
-                  ? l10n.catchSavedAndSharedUploadWillRetry
-                  : l10n.catchSavedUploadWillRetry,
+                  ? l10n.catchSavedAndSharedUploadMayRetry
+                  : l10n.catchSavedUploadMayRetry,
             ),
           ),
         );

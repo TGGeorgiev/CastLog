@@ -218,18 +218,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lengthRangeError => '1 – 500 cm';
 
   @override
-  String get catchSavedUploadMayRetry => 'Catch saved ✅ (upload may retry)';
+  String get catchSavedUploadMayRetry => 'Catch saved ✅';
 
   @override
-  String get catchSavedUploadWillRetry => 'Catch saved ✅ (upload will retry)';
+  String get catchSavedUploadWillRetry =>
+      'Catch saved ✅.The photo will upload when connection is available.';
 
   @override
-  String get catchSavedAndSharedUploadMayRetry =>
-      'Catch saved & shared ✅ (upload may retry)';
+  String get catchSavedAndSharedUploadMayRetry => 'Catch saved & shared ✅';
 
   @override
   String get catchSavedAndSharedUploadWillRetry =>
-      'Catch saved & shared ✅ (upload will retry)';
+      'Catch saved & shared ✅.The photo will upload when connection is available.';
 
   @override
   String get requiredField => 'Required';
@@ -322,5 +322,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String sortByLabel(Object value) {
     return 'Sort by: $value';
+  }
+
+  @override
+  String get unshare => 'Stop sharing';
+
+  @override
+  String get unshareCatchTitle => 'Stop sharing?';
+
+  @override
+  String get unshareCatchBody => 'This catch will be removed from the Feed.';
+
+  @override
+  String get unsharedFromFeedSuccess => 'Catch is no longer shared.';
+
+  @override
+  String unshareFailed(Object error) {
+    return 'Failed to stop sharing: $error';
   }
 }

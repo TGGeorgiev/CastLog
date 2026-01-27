@@ -1,10 +1,11 @@
+// lib/save_to_gallery_service.dart
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'package:native_exif/native_exif.dart';
 
 import 'package:fishlog_app/l10n_gen/app_localizations.dart';
 
@@ -17,143 +18,285 @@ enum SaveToGalleryResult {
 
 class SaveToGalleryService {
   SaveToGalleryService._();
+
   static final SaveToGalleryService instance = SaveToGalleryService._();
 
-  static const Duration _saveTimeout = Duration(seconds: 15);
-  static const Duration _netConnectTimeout = Duration(seconds: 10);
-  static const Duration _netReadTimeout = Duration(seconds: 15);
-
-  Future<T> _withTimeout<T>(Future<T> future, Duration timeout) {
-    return Future.any(<Future<T>>[
-      future,
-      Future<T>.delayed(
-        timeout,
-        () => throw TimeoutException('Operation timed out'),
-      ),
-    ]);
-  }
-
+  /// Saves a catch photo to the device Gallery (MediaStore on Android),
+  /// and ensures it appears in Google Photos "Pictures/Photos" timeline
+  /// by writing EXIF date taken before saving.
+  ///
+  /// Priority:
+  /// 1) localPath if available and file exists (offline-safe)
+  /// 2) download from photoUrl into temp file, write EXIF, then save
+  ///
+  /// [takenAt] should ideally be the catch's caughtAt date.
+  /// Fallback is DateTime.now().
   Future<SaveToGalleryResult> savePhoto({
     required BuildContext context,
     required String fileNameBase,
-    String? localPath,
-    String? photoUrl,
+    required String? localPath,
+    required String? photoUrl,
+    required DateTime? takenAt,
   }) async {
     final l10n = AppLocalizations.of(context)!;
+    // l10n kept for consistency; this service returns enum results.
 
-    // Android legacy devices (<= Android 9) need runtime storage permission.
-    // Android 10+ typically does not, but requesting here is safe and we handle denial.
-    if (Platform.isAndroid) {
-      final status = await Permission.storage.status;
-      if (!status.isGranted) {
-        final requested = await Permission.storage.request();
-        if (!requested.isGranted) {
-          return SaveToGalleryResult.permissionDenied;
-        }
-      }
-    }
+    final effectiveTakenAt = (takenAt ?? DateTime.now()).toLocal();
 
-    Uint8List bytes;
-
-    // Local-first
-    if (localPath != null && localPath.trim().isNotEmpty) {
-      final file = File(localPath);
-      if (await file.exists()) {
-        bytes = await file.readAsBytes();
-      } else {
-        try {
-          bytes = await _downloadBytesOrFail(photoUrl: photoUrl);
-        } on _PhotoUnavailableOfflineException {
-          return SaveToGalleryResult.photoUnavailableOffline;
-        }
-      }
-    } else {
+    // 1) Local-first
+    final localFile = _safeFileFromPath(localPath);
+    if (localFile != null) {
+      Directory? tmpDir;
       try {
-        bytes = await _downloadBytesOrFail(photoUrl: photoUrl);
-      } on _PhotoUnavailableOfflineException {
-        return SaveToGalleryResult.photoUnavailableOffline;
+        // Work on a temp copy so we never mutate the app’s original file.
+        final ext = _guessExtFromPath(localFile.path);
+        tmpDir = await Directory.systemTemp.createTemp('castlog_exif_');
+        final tmpFile = File('${tmpDir.path}/$fileNameBase$ext');
+        await tmpFile.writeAsBytes(await localFile.readAsBytes(), flush: true);
+
+        await _writeDateTakenExif(
+          imagePath: tmpFile.path,
+          takenAtLocal: effectiveTakenAt,
+        );
+
+        final bytes = await tmpFile.readAsBytes();
+        final result = await _saveBytesToGallery(
+          bytes: bytes,
+          fileNameBase: fileNameBase,
+          ext: ext,
+        );
+
+        _cleanupTempLater(tmpDir);
+        return result;
+      } catch (e) {
+        final msg = e.toString().toLowerCase();
+        if (msg.contains('permission')) return SaveToGalleryResult.permissionDenied;
+        return SaveToGalleryResult.failed;
       }
     }
 
-    // Save to Gallery / Photos
-    final name = '${fileNameBase}_${DateTime.now().millisecondsSinceEpoch}';
+    // 2) Remote
+    final url = (photoUrl ?? '').trim();
+    if (url.isEmpty) return SaveToGalleryResult.failed;
 
+    Directory? tmpDir;
     try {
-      // image_gallery_saver_plus API (fork that works with modern AGP)
-      final saveFuture = ImageGallerySaverPlus.saveImage(
-        bytes,
-        name: name,
-        quality: 95,
+      final download = await _downloadToTempFile(url: url, fileNameBase: fileNameBase);
+      tmpDir = download.tmpDir;
+
+      await _writeDateTakenExif(
+        imagePath: download.file.path,
+        takenAtLocal: effectiveTakenAt,
       );
 
-      final dynamic result = await _withTimeout<dynamic>(
-        Future<dynamic>.value(saveFuture),
-        _saveTimeout,
+      final bytes = await download.file.readAsBytes();
+      final ext = _guessExtFromContentType(download.contentType) ??
+          _guessExtFromPath(download.file.path) ??
+          _guessExtFromUrl(url) ??
+          '.jpg';
+
+      final result = await _saveBytesToGallery(
+        bytes: bytes,
+        fileNameBase: fileNameBase,
+        ext: ext,
       );
 
-      final dynamic isSuccess = (result is Map)
-          ? (result['isSuccess'] ?? result['success'])
-          : null;
-
-      if (isSuccess == true) return SaveToGalleryResult.success;
-
-      // Keep l10n referenced (future-proof)
-      // ignore: unused_local_variable
-      final String _ = l10n.appTitle;
-
-      return SaveToGalleryResult.failed;
+      _cleanupTempLater(tmpDir);
+      return result;
+    } on SocketException {
+      return SaveToGalleryResult.photoUnavailableOffline;
     } on TimeoutException {
-      return SaveToGalleryResult.failed;
-    } catch (_) {
+      return SaveToGalleryResult.photoUnavailableOffline;
+    } catch (e) {
+      final msg = e.toString().toLowerCase();
+      if (msg.contains('permission')) return SaveToGalleryResult.permissionDenied;
       return SaveToGalleryResult.failed;
     }
   }
 
-  Future<Uint8List> _downloadBytesOrFail({required String? photoUrl}) async {
-    if (photoUrl == null || photoUrl.trim().isEmpty) {
-      throw _PhotoUnavailableOfflineException();
-    }
+  File? _safeFileFromPath(String? path) {
+    final p = (path ?? '').trim();
+    if (p.isEmpty) return null;
 
-    final uri = Uri.parse(photoUrl);
-    final client = HttpClient()..connectionTimeout = _netConnectTimeout;
+    final f = File(p);
+    if (!f.existsSync()) return null;
 
     try {
-      final request = await _withTimeout<HttpClientRequest>(
-        client.getUrl(uri),
-        _netConnectTimeout,
-      );
+      final stat = f.statSync();
+      if (stat.type != FileSystemEntityType.file) return null;
+    } catch (_) {
+      return null;
+    }
 
-      final response = await _withTimeout<HttpClientResponse>(
-        request.close(),
-        _netReadTimeout,
-      );
+    return f;
+  }
 
-      if (response.statusCode != 200) {
-        throw HttpException('HTTP ${response.statusCode}');
+  /// Writes EXIF date/time tags in a format Google Photos understands.
+  ///
+  /// Uses native_exif API: Exif.fromPath(...), writeAttributes(...), close(). :contentReference[oaicite:1]{index=1}
+  Future<void> _writeDateTakenExif({
+    required String imagePath,
+    required DateTime takenAtLocal,
+  }) async {
+    // EXIF date format: "yyyy:MM:dd HH:mm:ss"
+    final exifDate = _formatExifDate(takenAtLocal);
+
+    final exif = await Exif.fromPath(imagePath);
+    try {
+      // Write a few common tags to maximize compatibility.
+      // Android ExifInterface supports these keys commonly.
+      await exif.writeAttributes({
+        'DateTimeOriginal': exifDate,
+        'DateTimeDigitized': exifDate,
+        'DateTime': exifDate,
+      });
+    } finally {
+      await exif.close();
+    }
+  }
+
+  String _formatExifDate(DateTime dt) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    final y = dt.year.toString().padLeft(4, '0');
+    final m = two(dt.month);
+    final d = two(dt.day);
+    final hh = two(dt.hour);
+    final mm = two(dt.minute);
+    final ss = two(dt.second);
+    return '$y:$m:$d $hh:$mm:$ss';
+  }
+
+  Future<SaveToGalleryResult> _saveBytesToGallery({
+    required Uint8List bytes,
+    required String fileNameBase,
+    required String ext,
+  }) async {
+    final safeExt = _normalizeExt(ext);
+    final nameWithExt = '$fileNameBase$safeExt';
+
+    // Saving bytes preserves EXIF we just wrote into the file bytes.
+    final result = await ImageGallerySaverPlus.saveImage(
+      bytes,
+      name: nameWithExt,
+      quality: 100,
+    );
+
+    final isSuccess = _readBool(result, 'isSuccess') ?? false;
+    if (isSuccess) return SaveToGalleryResult.success;
+
+    final err =
+        (_readString(result, 'errorMessage') ?? _readString(result, 'error'))
+            ?.toLowerCase();
+    if (err != null && err.contains('permission')) {
+      return SaveToGalleryResult.permissionDenied;
+    }
+
+    return SaveToGalleryResult.failed;
+  }
+
+  bool? _readBool(dynamic map, String key) {
+    if (map is Map) {
+      final v = map[key];
+      if (v is bool) return v;
+      if (v is num) return v != 0;
+      if (v is String) return v.toLowerCase() == 'true';
+    }
+    return null;
+  }
+
+  String? _readString(dynamic map, String key) {
+    if (map is Map) {
+      final v = map[key];
+      if (v is String) return v;
+    }
+    return null;
+  }
+
+  String _normalizeExt(String ext) {
+    var e = ext.trim().toLowerCase();
+    if (e.isEmpty) return '.jpg';
+    if (!e.startsWith('.')) e = '.$e';
+    if (e == '.jpg' || e == '.jpeg' || e == '.png' || e == '.webp') return e;
+    return '.jpg';
+  }
+
+  String? _guessExtFromContentType(String? contentTypeRaw) {
+    final ct = (contentTypeRaw ?? '').toLowerCase();
+    if (ct.contains('image/png')) return '.png';
+    if (ct.contains('image/webp')) return '.webp';
+    if (ct.contains('image/jpeg')) return '.jpg';
+    if (ct.contains('image/jpg')) return '.jpg';
+    return null;
+  }
+
+  String _guessExtFromPath(String path) {
+    final lower = path.toLowerCase();
+    if (lower.endsWith('.png')) return '.png';
+    if (lower.endsWith('.webp')) return '.webp';
+    if (lower.endsWith('.jpeg')) return '.jpeg';
+    if (lower.endsWith('.jpg')) return '.jpg';
+    return '.jpg';
+  }
+
+  String? _guessExtFromUrl(String url) {
+    final lower = url.toLowerCase();
+    if (lower.contains('.png')) return '.png';
+    if (lower.contains('.webp')) return '.webp';
+    if (lower.contains('.jpeg')) return '.jpeg';
+    if (lower.contains('.jpg')) return '.jpg';
+    return null;
+  }
+
+  void _cleanupTempLater(Directory? dir) {
+    if (dir == null) return;
+    Future<void>.delayed(const Duration(seconds: 10), () async {
+      try {
+        if (await dir.exists()) {
+          await dir.delete(recursive: true);
+        }
+      } catch (_) {
+        // ignore
+      }
+    });
+  }
+
+  Future<_DownloadedTempFile> _downloadToTempFile({
+    required String url,
+    required String fileNameBase,
+  }) async {
+    final tmpDir = await Directory.systemTemp.createTemp('castlog_download_');
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+
+    try {
+      final uri = Uri.parse(url);
+      final req = await client.getUrl(uri).timeout(const Duration(seconds: 12));
+      final res = await req.close().timeout(const Duration(seconds: 20));
+
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        throw HttpException('HTTP ${res.statusCode}', uri: uri);
       }
 
-      final bytes = await _withTimeout<Uint8List>(
-        _consolidateBytes(response),
-        _netReadTimeout,
-      );
+      final contentType = res.headers.value(HttpHeaders.contentTypeHeader);
+      final ext = _guessExtFromContentType(contentType) ?? _guessExtFromUrl(url) ?? '.jpg';
 
-      return bytes;
-    } on TimeoutException {
-      throw _PhotoUnavailableOfflineException();
-    } on SocketException {
-      throw _PhotoUnavailableOfflineException();
+      final file = File('${tmpDir.path}/$fileNameBase$ext');
+
+      final bytes = await _readAllBytes(res).timeout(const Duration(seconds: 25));
+      await file.writeAsBytes(bytes, flush: true);
+
+      return _DownloadedTempFile(file: file, tmpDir: tmpDir, contentType: contentType);
     } finally {
       client.close(force: true);
     }
   }
 
-  Future<Uint8List> _consolidateBytes(HttpClientResponse response) async {
-    final completer = Completer<Uint8List>();
+  Future<List<int>> _readAllBytes(HttpClientResponse res) async {
+    final completer = Completer<List<int>>();
     final contents = <int>[];
 
-    response.listen(
-      (data) => contents.addAll(data),
-      onDone: () => completer.complete(Uint8List.fromList(contents)),
+    res.listen(
+      contents.addAll,
+      onDone: () => completer.complete(contents),
       onError: (e) => completer.completeError(e),
       cancelOnError: true,
     );
@@ -162,4 +305,14 @@ class SaveToGalleryService {
   }
 }
 
-class _PhotoUnavailableOfflineException implements Exception {}
+class _DownloadedTempFile {
+  _DownloadedTempFile({
+    required this.file,
+    required this.tmpDir,
+    required this.contentType,
+  });
+
+  final File file;
+  final Directory tmpDir;
+  final String? contentType;
+}

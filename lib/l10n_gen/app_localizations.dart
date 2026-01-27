@@ -491,25 +491,25 @@ abstract class AppLocalizations {
   /// No description provided for @catchSavedUploadMayRetry.
   ///
   /// In en, this message translates to:
-  /// **'Catch saved ✅ (upload may retry)'**
+  /// **'Catch saved ✅'**
   String get catchSavedUploadMayRetry;
 
   /// No description provided for @catchSavedUploadWillRetry.
   ///
   /// In en, this message translates to:
-  /// **'Catch saved ✅ (upload will retry)'**
+  /// **'Catch saved ✅.The photo will upload when connection is available.'**
   String get catchSavedUploadWillRetry;
 
   /// No description provided for @catchSavedAndSharedUploadMayRetry.
   ///
   /// In en, this message translates to:
-  /// **'Catch saved & shared ✅ (upload may retry)'**
+  /// **'Catch saved & shared ✅'**
   String get catchSavedAndSharedUploadMayRetry;
 
   /// No description provided for @catchSavedAndSharedUploadWillRetry.
   ///
   /// In en, this message translates to:
-  /// **'Catch saved & shared ✅ (upload will retry)'**
+  /// **'Catch saved & shared ✅.The photo will upload when connection is available.'**
   String get catchSavedAndSharedUploadWillRetry;
 
   /// No description provided for @requiredField.
@@ -685,6 +685,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sort by: {value}'**
   String sortByLabel(Object value);
+
+  /// No description provided for @unshare.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop sharing'**
+  String get unshare;
+
+  /// No description provided for @unshareCatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop sharing?'**
+  String get unshareCatchTitle;
+
+  /// No description provided for @unshareCatchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This catch will be removed from the Feed.'**
+  String get unshareCatchBody;
+
+  /// No description provided for @unsharedFromFeedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Catch is no longer shared.'**
+  String get unsharedFromFeedSuccess;
+
+  /// No description provided for @unshareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to stop sharing: {error}'**
+  String unshareFailed(Object error);
 }
 
 class _AppLocalizationsDelegate
