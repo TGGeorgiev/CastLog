@@ -221,7 +221,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get catchSavedUploadWillRetry =>
-      'Уловът е запазен ✅.Снимката ще се качи, когато има интернет връзка.';
+      'Уловът е запазен ✅. Снимката ще се качи, когато има интернет връзка.';
 
   @override
   String get catchSavedAndSharedUploadMayRetry =>
@@ -229,7 +229,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get catchSavedAndSharedUploadWillRetry =>
-      'Уловът е запазен и споделен ✅.Снимката ще се качи, когато има интернет връзка.';
+      'Уловът е запазен и споделен ✅. Снимката ще се качи, когато има интернет връзка.';
 
   @override
   String get requiredField => 'Задължително поле';
@@ -340,4 +340,111 @@ class AppLocalizationsBg extends AppLocalizations {
   String unshareFailed(Object error) {
     return 'Неуспешно спиране на споделянето: $error';
   }
+
+  @override
+  String get confirmDownloadPhotoBody =>
+      'Искаш ли да запазиш снимката в галерията?';
+
+  @override
+  String get confirmShareToFeedBody =>
+      'Искаш ли да споделиш този улов в Общността?';
+
+  @override
+  String get login => 'Вход';
+
+  @override
+  String get register => 'Регистрация';
+
+  @override
+  String get createAccount => 'Създай профил';
+
+  @override
+  String get alreadyHaveAccount => 'Вече имаш профил?';
+
+  @override
+  String get forgotPassword => 'Забравена парола?';
+
+  @override
+  String get email => 'Имейл';
+
+  @override
+  String get password => 'Парола';
+
+  @override
+  String get enterValidEmail => 'Въведи валиден имейл';
+
+  @override
+  String get invalidEmailOrPassword => 'Невалиден имейл или парола';
+
+  @override
+  String get emailAlreadyInUse => 'Този имейл вече се използва';
+
+  @override
+  String get weakPassword => 'Паролата трябва да е поне 6 символа';
+
+  @override
+  String get passwordResetEmailSent =>
+      'Изпратихме имейл за възстановяване на паролата.';
+
+  @override
+  String get useEmailInstead => 'Вход с имейл';
+
+  @override
+  String get hideEmail => 'Скрий имейл входа';
+
+  @override
+  String get googleTab => 'Google';
+
+  @override
+  String get emailTab => 'Имейл';
+
+  @override
+  String get googleLoginHint => 'Бърз вход с Google профил.';
+
+  @override
+  String get confirmPassword => 'Повтори паролата';
+
+  @override
+  String get passwordsDoNotMatch => 'Паролите не съвпадат';
+
+  @override
+  String get emailNotVerified =>
+      'Имейлът не е потвърден. Потвърди го преди да влезеш.';
+
+  @override
+  String get verificationEmailSent =>
+      'Изпратихме имейл за потвърждение. Провери входящата поща.';
+
+  @override
+  String get resetPasswordTitle => 'Смяна на парола';
+
+  @override
+  String get send => 'Изпрати';
+
+  @override
+  String get authOffline =>
+      'Нямаш интернет връзка. Опитай отново, когато имаш интернет.';
+
+  @override
+  String get showHidePassword => 'Покажи/скрий паролата';
+
+  @override
+  String get verifyEmailTitle => 'Потвърди имейл';
+
+  @override
+  String verifyEmailBody(Object email) {
+    return 'Изпратихме имейл за потвърждение на: $email\n\nПотвърди го, преди да влезеш.';
+  }
+
+  @override
+  String get iVerifiedCheckAgain => 'Потвърдих — провери отново';
+
+  @override
+  String get resendVerificationEmail => 'Изпрати отново имейл';
+
+  @override
+  String get verifyEmailSpamHint => 'Съвет: Провери Спам/Промоции.';
+
+  @override
+  String get emailVerifiedSuccess => 'Имейлът е потвърден ✅';
 }

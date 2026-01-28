@@ -96,9 +96,9 @@
   "lengthRangeError": "1 – 500 cm",
 
   "catchSavedUploadMayRetry": "Catch saved ✅",
-  "catchSavedUploadWillRetry": "Catch saved ✅.The photo will upload when connection is available.",
+  "catchSavedUploadWillRetry": "Catch saved ✅. The photo will upload when connection is available.",
   "catchSavedAndSharedUploadMayRetry": "Catch saved & shared ✅",
-  "catchSavedAndSharedUploadWillRetry": "Catch saved & shared ✅.The photo will upload when connection is available.",
+  "catchSavedAndSharedUploadWillRetry": "Catch saved & shared ✅. The photo will upload when connection is available.",
 
   "requiredField": "Required",
   "enterValidWeight": "Enter valid weight",
@@ -144,7 +144,50 @@
   "unshareCatchBody": "This catch will be removed from the Feed.",
   "unsharedFromFeedSuccess": "Catch is no longer shared.",
   "unshareFailed": "Failed to stop sharing: {error}",
-  "@unshareFailed": { "placeholders": { "error": {} } }
+  "@unshareFailed": { "placeholders": { "error": {} } },
 
+  "confirmDownloadPhotoBody": "Do you want to save this photo to your Gallery?",
+  "confirmShareToFeedBody": "Do you want to share this catch to the Feed?",
 
+  "login": "Login",
+  "register": "Register",
+  "createAccount": "Create account",
+  "alreadyHaveAccount": "Already have an account?",
+  "forgotPassword": "Forgot password?",
+
+  "email": "Email",
+  "password": "Password",
+  "enterValidEmail": "Enter a valid email",
+  "invalidEmailOrPassword": "Invalid email or password",
+  "emailAlreadyInUse": "This email is already in use",
+  "weakPassword": "Password must be at least 6 characters",
+
+  "passwordResetEmailSent": "Password reset email sent. Check your inbox.",
+
+  "useEmailInstead": "Use email instead",
+  "hideEmail": "Hide email login",
+
+  "googleTab": "Google",
+  "emailTab": "Email",
+  "googleLoginHint": "Fast sign-in with your Google account.",
+
+  "confirmPassword": "Confirm password",
+  "passwordsDoNotMatch": "Passwords do not match",
+  "emailNotVerified": "Email not verified. Please verify your email before logging in.",
+  "verificationEmailSent": "Verification email sent. Please check your inbox.",
+
+  "resetPasswordTitle": "Reset password",
+  "send": "Send",
+
+  "authOffline": "Looks like you’re offline. Please try again when you have internet.",
+  "showHidePassword": "Show/hide password",
+
+  "verifyEmailTitle": "Verify email",
+  "verifyEmailBody": "We sent a verification email to: {email}\n\nPlease verify it before logging in.",
+  "@verifyEmailBody": { "placeholders": { "email": {} } },
+
+  "iVerifiedCheckAgain": "I verified — check again",
+  "resendVerificationEmail": "Resend verification email",
+  "verifyEmailSpamHint": "Tip: Check Spam/Promotions folders.",
+  "emailVerifiedSuccess": "Email verified ✅ You can continue."
 }

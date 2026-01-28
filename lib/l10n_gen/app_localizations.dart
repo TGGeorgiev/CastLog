@@ -497,7 +497,7 @@ abstract class AppLocalizations {
   /// No description provided for @catchSavedUploadWillRetry.
   ///
   /// In en, this message translates to:
-  /// **'Catch saved ✅.The photo will upload when connection is available.'**
+  /// **'Catch saved ✅. The photo will upload when connection is available.'**
   String get catchSavedUploadWillRetry;
 
   /// No description provided for @catchSavedAndSharedUploadMayRetry.
@@ -509,7 +509,7 @@ abstract class AppLocalizations {
   /// No description provided for @catchSavedAndSharedUploadWillRetry.
   ///
   /// In en, this message translates to:
-  /// **'Catch saved & shared ✅.The photo will upload when connection is available.'**
+  /// **'Catch saved & shared ✅. The photo will upload when connection is available.'**
   String get catchSavedAndSharedUploadWillRetry;
 
   /// No description provided for @requiredField.
@@ -715,6 +715,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to stop sharing: {error}'**
   String unshareFailed(Object error);
+
+  /// No description provided for @confirmDownloadPhotoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Do you want to save this photo to your Gallery?'**
+  String get confirmDownloadPhotoBody;
+
+  /// No description provided for @confirmShareToFeedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Do you want to share this catch to the Feed?'**
+  String get confirmShareToFeedBody;
+
+  /// No description provided for @login.
+  ///
+  /// In en, this message translates to:
+  /// **'Login'**
+  String get login;
+
+  /// No description provided for @register.
+  ///
+  /// In en, this message translates to:
+  /// **'Register'**
+  String get register;
+
+  /// No description provided for @createAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get createAccount;
+
+  /// No description provided for @alreadyHaveAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Already have an account?'**
+  String get alreadyHaveAccount;
+
+  /// No description provided for @forgotPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password?'**
+  String get forgotPassword;
+
+  /// No description provided for @email.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get email;
+
+  /// No description provided for @password.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get password;
+
+  /// No description provided for @enterValidEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email'**
+  String get enterValidEmail;
+
+  /// No description provided for @invalidEmailOrPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid email or password'**
+  String get invalidEmailOrPassword;
+
+  /// No description provided for @emailAlreadyInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'This email is already in use'**
+  String get emailAlreadyInUse;
+
+  /// No description provided for @weakPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must be at least 6 characters'**
+  String get weakPassword;
+
+  /// No description provided for @passwordResetEmailSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Password reset email sent. Check your inbox.'**
+  String get passwordResetEmailSent;
+
+  /// No description provided for @useEmailInstead.
+  ///
+  /// In en, this message translates to:
+  /// **'Use email instead'**
+  String get useEmailInstead;
+
+  /// No description provided for @hideEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide email login'**
+  String get hideEmail;
+
+  /// No description provided for @googleTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Google'**
+  String get googleTab;
+
+  /// No description provided for @emailTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get emailTab;
+
+  /// No description provided for @googleLoginHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast sign-in with your Google account.'**
+  String get googleLoginHint;
+
+  /// No description provided for @confirmPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm password'**
+  String get confirmPassword;
+
+  /// No description provided for @passwordsDoNotMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords do not match'**
+  String get passwordsDoNotMatch;
+
+  /// No description provided for @emailNotVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Email not verified. Please verify your email before logging in.'**
+  String get emailNotVerified;
+
+  /// No description provided for @verificationEmailSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification email sent. Please check your inbox.'**
+  String get verificationEmailSent;
+
+  /// No description provided for @resetPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset password'**
+  String get resetPasswordTitle;
+
+  /// No description provided for @send.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get send;
+
+  /// No description provided for @authOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Looks like you’re offline. Please try again when you have internet.'**
+  String get authOffline;
+
+  /// No description provided for @showHidePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Show/hide password'**
+  String get showHidePassword;
+
+  /// No description provided for @verifyEmailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify email'**
+  String get verifyEmailTitle;
+
+  /// No description provided for @verifyEmailBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a verification email to: {email}\n\nPlease verify it before logging in.'**
+  String verifyEmailBody(Object email);
+
+  /// No description provided for @iVerifiedCheckAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'I verified — check again'**
+  String get iVerifiedCheckAgain;
+
+  /// No description provided for @resendVerificationEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend verification email'**
+  String get resendVerificationEmail;
+
+  /// No description provided for @verifyEmailSpamHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tip: Check Spam/Promotions folders.'**
+  String get verifyEmailSpamHint;
+
+  /// No description provided for @emailVerifiedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Email verified ✅ You can continue.'**
+  String get emailVerifiedSuccess;
 }
 
 class _AppLocalizationsDelegate

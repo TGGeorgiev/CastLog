@@ -96,9 +96,9 @@
   "lengthRangeError": "1 – 500 см",
 
   "catchSavedUploadMayRetry": "Уловът е запазен ✅",
-  "catchSavedUploadWillRetry": "Уловът е запазен ✅.Снимката ще се качи, когато има интернет връзка.",
+  "catchSavedUploadWillRetry": "Уловът е запазен ✅. Снимката ще се качи, когато има интернет връзка.",
   "catchSavedAndSharedUploadMayRetry": "Уловът е запазен и споделен ✅",
-  "catchSavedAndSharedUploadWillRetry": "Уловът е запазен и споделен ✅.Снимката ще се качи, когато има интернет връзка.",
+  "catchSavedAndSharedUploadWillRetry": "Уловът е запазен и споделен ✅. Снимката ще се качи, когато има интернет връзка.",
 
   "requiredField": "Задължително поле",
   "enterValidWeight": "Въведи валидно тегло",
@@ -144,6 +144,50 @@
   "unshareCatchBody": "Този улов ще бъде премахнат от Общността.",
   "unsharedFromFeedSuccess": "Уловът вече не е споделен.",
   "unshareFailed": "Неуспешно спиране на споделянето: {error}",
-  "@unshareFailed": { "placeholders": { "error": {} } }
+  "@unshareFailed": { "placeholders": { "error": {} } },
 
+  "confirmDownloadPhotoBody": "Искаш ли да запазиш снимката в галерията?",
+  "confirmShareToFeedBody": "Искаш ли да споделиш този улов в Общността?",
+
+  "login": "Вход",
+  "register": "Регистрация",
+  "createAccount": "Създай профил",
+  "alreadyHaveAccount": "Вече имаш профил?",
+  "forgotPassword": "Забравена парола?",
+
+  "email": "Имейл",
+  "password": "Парола",
+  "enterValidEmail": "Въведи валиден имейл",
+  "invalidEmailOrPassword": "Невалиден имейл или парола",
+  "emailAlreadyInUse": "Този имейл вече се използва",
+  "weakPassword": "Паролата трябва да е поне 6 символа",
+
+  "passwordResetEmailSent": "Изпратихме имейл за възстановяване на паролата.",
+
+  "useEmailInstead": "Вход с имейл",
+  "hideEmail": "Скрий имейл входа",
+
+  "googleTab": "Google",
+  "emailTab": "Имейл",
+  "googleLoginHint": "Бърз вход с Google профил.",
+
+  "confirmPassword": "Повтори паролата",
+  "passwordsDoNotMatch": "Паролите не съвпадат",
+  "emailNotVerified": "Имейлът не е потвърден. Потвърди го преди да влезеш.",
+  "verificationEmailSent": "Изпратихме имейл за потвърждение. Провери входящата поща.",
+
+  "resetPasswordTitle": "Смяна на парола",
+  "send": "Изпрати",
+
+  "authOffline": "Нямаш интернет връзка. Опитай отново, когато имаш интернет.",
+  "showHidePassword": "Покажи/скрий паролата",
+
+  "verifyEmailTitle": "Потвърди имейл",
+  "verifyEmailBody": "Изпратихме имейл за потвърждение на: {email}\n\nПотвърди го, преди да влезеш.",
+  "@verifyEmailBody": { "placeholders": { "email": {} } },
+
+  "iVerifiedCheckAgain": "Потвърдих — провери отново",
+  "resendVerificationEmail": "Изпрати отново имейл",
+  "verifyEmailSpamHint": "Съвет: Провери Спам/Промоции.",
+  "emailVerifiedSuccess": "Имейлът е потвърден ✅"
 }

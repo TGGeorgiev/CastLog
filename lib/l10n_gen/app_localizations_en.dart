@@ -222,14 +222,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get catchSavedUploadWillRetry =>
-      'Catch saved ✅.The photo will upload when connection is available.';
+      'Catch saved ✅. The photo will upload when connection is available.';
 
   @override
   String get catchSavedAndSharedUploadMayRetry => 'Catch saved & shared ✅';
 
   @override
   String get catchSavedAndSharedUploadWillRetry =>
-      'Catch saved & shared ✅.The photo will upload when connection is available.';
+      'Catch saved & shared ✅. The photo will upload when connection is available.';
 
   @override
   String get requiredField => 'Required';
@@ -340,4 +340,111 @@ class AppLocalizationsEn extends AppLocalizations {
   String unshareFailed(Object error) {
     return 'Failed to stop sharing: $error';
   }
+
+  @override
+  String get confirmDownloadPhotoBody =>
+      'Do you want to save this photo to your Gallery?';
+
+  @override
+  String get confirmShareToFeedBody =>
+      'Do you want to share this catch to the Feed?';
+
+  @override
+  String get login => 'Login';
+
+  @override
+  String get register => 'Register';
+
+  @override
+  String get createAccount => 'Create account';
+
+  @override
+  String get alreadyHaveAccount => 'Already have an account?';
+
+  @override
+  String get forgotPassword => 'Forgot password?';
+
+  @override
+  String get email => 'Email';
+
+  @override
+  String get password => 'Password';
+
+  @override
+  String get enterValidEmail => 'Enter a valid email';
+
+  @override
+  String get invalidEmailOrPassword => 'Invalid email or password';
+
+  @override
+  String get emailAlreadyInUse => 'This email is already in use';
+
+  @override
+  String get weakPassword => 'Password must be at least 6 characters';
+
+  @override
+  String get passwordResetEmailSent =>
+      'Password reset email sent. Check your inbox.';
+
+  @override
+  String get useEmailInstead => 'Use email instead';
+
+  @override
+  String get hideEmail => 'Hide email login';
+
+  @override
+  String get googleTab => 'Google';
+
+  @override
+  String get emailTab => 'Email';
+
+  @override
+  String get googleLoginHint => 'Fast sign-in with your Google account.';
+
+  @override
+  String get confirmPassword => 'Confirm password';
+
+  @override
+  String get passwordsDoNotMatch => 'Passwords do not match';
+
+  @override
+  String get emailNotVerified =>
+      'Email not verified. Please verify your email before logging in.';
+
+  @override
+  String get verificationEmailSent =>
+      'Verification email sent. Please check your inbox.';
+
+  @override
+  String get resetPasswordTitle => 'Reset password';
+
+  @override
+  String get send => 'Send';
+
+  @override
+  String get authOffline =>
+      'Looks like you’re offline. Please try again when you have internet.';
+
+  @override
+  String get showHidePassword => 'Show/hide password';
+
+  @override
+  String get verifyEmailTitle => 'Verify email';
+
+  @override
+  String verifyEmailBody(Object email) {
+    return 'We sent a verification email to: $email\n\nPlease verify it before logging in.';
+  }
+
+  @override
+  String get iVerifiedCheckAgain => 'I verified — check again';
+
+  @override
+  String get resendVerificationEmail => 'Resend verification email';
+
+  @override
+  String get verifyEmailSpamHint => 'Tip: Check Spam/Promotions folders.';
+
+  @override
+  String get emailVerifiedSuccess => 'Email verified ✅ You can continue.';
 }
