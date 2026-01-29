@@ -845,7 +845,7 @@ abstract class AppLocalizations {
   /// No description provided for @emailNotVerified.
   ///
   /// In en, this message translates to:
-  /// **'Email not verified. Please verify your email before logging in.'**
+  /// **'Email not verified. Open your inbox, confirm your email, then try again.'**
   String get emailNotVerified;
 
   /// No description provided for @verificationEmailSent.
@@ -869,7 +869,7 @@ abstract class AppLocalizations {
   /// No description provided for @authOffline.
   ///
   /// In en, this message translates to:
-  /// **'Looks like you’re offline. Please try again when you have internet.'**
+  /// **'No internet connection. Please try again.'**
   String get authOffline;
 
   /// No description provided for @showHidePassword.
@@ -913,6 +913,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Email verified ✅ You can continue.'**
   String get emailVerifiedSuccess;
+
+  /// No description provided for @verificationEmailTooSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'A verification email was already sent. Please wait a bit and try again.'**
+  String get verificationEmailTooSoon;
+
+  /// No description provided for @sendingEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending email…'**
+  String get sendingEmail;
+
+  /// No description provided for @checkingVerification.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking verification…'**
+  String get checkingVerification;
+
+  /// No description provided for @anonymousUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous angler'**
+  String get anonymousUser;
+
+  /// No description provided for @rigLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Rig'**
+  String get rigLabel;
+
+  /// No description provided for @groundbaitLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Groundbait'**
+  String get groundbaitLabel;
+
+  /// No description provided for @baitLureLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Bait/Lure'**
+  String get baitLureLabel;
 }
 
 class _AppLocalizationsDelegate

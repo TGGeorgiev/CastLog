@@ -32,7 +32,6 @@ class UploadQueueService {
   }
 
   Future<T> _withTimeout<T>(Future<T> future, Duration timeout) {
-    // Same behavior as Future.timeout, but avoids analyzer/type issues.
     return Future.any(<Future<T>>[
       future,
       Future<T>.delayed(
@@ -87,15 +86,29 @@ class UploadQueueService {
     final queue = await _loadQueue();
     if (queue.isEmpty) return;
 
-    // Copy entries to avoid mutation issues
     final entries = queue.entries.toList();
 
     for (final e in entries) {
+      // Auth might change mid-loop; re-check.
+      final current = FirebaseAuth.instance.currentUser;
+      if (current == null) return;
+
       await _processSingle(
-        uid: user.uid,
+        uid: current.uid,
         catchId: e.key,
         localPath: e.value,
       );
+    }
+  }
+
+  Future<void> _safeUpdate(
+    DocumentReference<Map<String, dynamic>> docRef,
+    Map<String, dynamic> data,
+  ) async {
+    try {
+      await docRef.update(data);
+    } catch (_) {
+      // Never crash upload loop due to rules/offline/permission.
     }
   }
 
@@ -107,9 +120,30 @@ class UploadQueueService {
     final file = File(localPath);
     final docRef = FirebaseFirestore.instance.collection('catches').doc(catchId);
 
-    // If local file missing -> mark failed + remove from queue
+    // 0) If signed out, stop.
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) return;
+
+    // 1) Confirm the catch exists and belongs to the current user.
+    // If it belongs to someone else, we must stop trying (permission denied is expected).
+    try {
+      final snap = await docRef.get(const GetOptions(source: Source.serverAndCache));
+      final data = snap.data();
+      final ownerUid = (data?['uid'] ?? '').toString().trim();
+
+      if (ownerUid.isNotEmpty && ownerUid != uid) {
+        // Not our catch -> remove from queue; do not touch doc (will be denied).
+        await remove(catchId);
+        return;
+      }
+    } catch (_) {
+      // If we can't read the doc (rare), we still avoid crashing.
+      // Keep it in queue for later.
+    }
+
+    // 2) If local file missing -> mark failed (best-effort) + remove from queue
     if (!await file.exists()) {
-      await docRef.update({
+      await _safeUpdate(docRef, {
         'uploadStatus': 'failed',
         'lastUploadError': 'Local photo missing on device',
         'updatedAt': FieldValue.serverTimestamp(),
@@ -118,17 +152,14 @@ class UploadQueueService {
       return;
     }
 
-    // Mark pending (this write can be offline-cached)
-    try {
-      await docRef.update({
-        'uploadStatus': 'pending',
-        'lastUploadError': FieldValue.delete(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    } catch (_) {
-      // ignore
-    }
+    // 3) Mark pending (best-effort)
+    await _safeUpdate(docRef, {
+      'uploadStatus': 'pending',
+      'lastUploadError': FieldValue.delete(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
 
+    // 4) Upload to Storage
     final photoPath = 'users/$uid/catches/$catchId.jpg';
     final storageRef = FirebaseStorage.instance.ref(photoPath);
 
@@ -138,7 +169,6 @@ class UploadQueueService {
         SettableMetadata(contentType: 'image/jpeg'),
       );
 
-      // CRITICAL: prevent infinite hang when offline (without using .timeout)
       final TaskSnapshot snap =
           await _withTimeout<TaskSnapshot>(uploadTask, uploadTimeout);
 
@@ -147,7 +177,8 @@ class UploadQueueService {
         uploadTimeout,
       );
 
-      await docRef.update({
+      // 5) Write success back to Firestore (best-effort; if denied, still don’t crash)
+      await _safeUpdate(docRef, {
         'photoPath': photoPath,
         'photoUrl': url,
         'hasPhoto': true,
@@ -157,27 +188,28 @@ class UploadQueueService {
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
-      // Cleanup local file + remove from queue
+      // 6) Cleanup local file + remove from queue
       try {
         await file.delete();
       } catch (_) {}
       await remove(catchId);
     } on TimeoutException {
-      await docRef.update({
+      await _safeUpdate(docRef, {
         'uploadStatus': 'failed',
         'lastUploadError': 'Upload timed out (likely offline)',
         'updatedAt': FieldValue.serverTimestamp(),
       });
-      // keep in queue for next retry
+      // keep in queue
     } on FirebaseException catch (e) {
-      await docRef.update({
+      // Most common: permission denied (rules/AppCheck), unauthenticated, canceled
+      await _safeUpdate(docRef, {
         'uploadStatus': 'failed',
         'lastUploadError': 'Storage error (${e.code})',
         'updatedAt': FieldValue.serverTimestamp(),
       });
       // keep in queue
     } catch (e) {
-      await docRef.update({
+      await _safeUpdate(docRef, {
         'uploadStatus': 'failed',
         'lastUploadError': e.toString(),
         'updatedAt': FieldValue.serverTimestamp(),

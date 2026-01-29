@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'package:fishlog_app/l10n_gen/app_localizations.dart';
@@ -24,7 +25,6 @@ class CatchViewScreen extends StatefulWidget {
 class _CatchViewScreenState extends State<CatchViewScreen> {
   bool _busy = false;
 
-  // Helps old/offline catches show a photo even if photoUrl is missing.
   String? _localPathFromDoc(Map<String, dynamic> data) {
     return (data['localPhotoPath'] as String?) ??
         (data['photoLocalPath'] as String?) ??
@@ -201,8 +201,8 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
     );
 
     final raw = (result ?? '').trim().replaceAll(',', '.');
-    if (result == null) return null; // cancelled/discarded
-    if (raw.isEmpty) return null; // allow clearing
+    if (result == null) return null;
+    if (raw.isEmpty) return null;
 
     final v = double.tryParse(raw);
     if (v == null) {
@@ -273,8 +273,8 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
     );
 
     final raw = (result ?? '').trim();
-    if (result == null) return null; // cancelled/discarded
-    if (raw.isEmpty) return null; // allow clearing
+    if (result == null) return null;
+    if (raw.isEmpty) return null;
 
     final v = int.tryParse(raw);
     if (v == null) {
@@ -358,13 +358,12 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
       },
     );
 
-    if (result == null) return null; // discarded
+    if (result == null) return null;
     final trimmed = result.trim();
     return trimmed.isEmpty ? null : trimmed;
   }
 
   Widget _rssScratchedIcon({required bool scratched}) {
-    // Same icon as Feed + scratched line when "shared"
     return Stack(
       alignment: Alignment.center,
       children: [
@@ -466,7 +465,6 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: widget.catchRef.snapshots(),
       builder: (context, snap) {
-        // Defensive: never show "endless spinner" for missing docs.
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
@@ -497,12 +495,19 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
         final catchId = doc.id;
 
         final speciesRaw = data['species'];
-        final species = (speciesRaw == null || speciesRaw.toString().trim().isEmpty)
-            ? l10n.unknownSpecies
-            : speciesRaw.toString().trim();
+        final species =
+            (speciesRaw == null || speciesRaw.toString().trim().isEmpty)
+                ? l10n.unknownSpecies
+                : speciesRaw.toString().trim();
 
         final weight = data['weightKg'];
         final length = data['lengthCm'];
+
+        // ✅ NEW fields
+        final rig = data['rig']?.toString().trim();
+        final groundbait = data['groundbait']?.toString().trim();
+        final bait = data['bait']?.toString().trim();
+
         final location = (data['location'] == null)
             ? null
             : data['location'].toString().trim();
@@ -533,8 +538,6 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                       },
                 icon: const Icon(Icons.download),
               ),
-
-              // Share toggle icon (icon-only, scratched when shared)
               IconButton(
                 tooltip: l10n.shareToFeed,
                 onPressed: _busy
@@ -546,14 +549,31 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                         );
                         if (!ok) return;
 
-                        await _updateField(
-                          data: data,
-                          patch: <String, dynamic>{'isPublic': !isPublic},
-                        );
+                        final user = FirebaseAuth.instance.currentUser;
+                        final displayName = (user?.displayName ?? '').trim();
+                        final authorName = displayName.isNotEmpty
+                            ? displayName
+                            : l10n.anonymousUser;
+                        final authorPhotoUrl = (user?.photoURL ?? '').trim();
+
+                        final patch = <String, dynamic>{'isPublic': !isPublic};
+
+                        if (!isPublic) {
+                          patch['authorName'] = authorName;
+                          if (authorPhotoUrl.isNotEmpty) {
+                            patch['authorPhotoUrl'] = authorPhotoUrl;
+                          } else {
+                            patch['authorPhotoUrl'] = FieldValue.delete();
+                          }
+                        } else {
+                          patch['authorName'] = FieldValue.delete();
+                          patch['authorPhotoUrl'] = FieldValue.delete();
+                        }
+
+                        await _updateField(data: data, patch: patch);
                       },
                 icon: _rssScratchedIcon(scratched: isPublic),
               ),
-
               IconButton(
                 tooltip: l10n.delete,
                 onPressed: _busy ? null : () => _deleteCatch(l10n),
@@ -566,7 +586,6 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                // PHOTO with "Retake" INSIDE the picture
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: AspectRatio(
@@ -591,20 +610,18 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                               setState(() => _busy = true);
 
                               try {
-                                // 1️⃣ Persist photo into app dir
-                                final persisted =
-                                    await UploadQueueService.instance.persistImageToAppDir(
+                                final persisted = await UploadQueueService
+                                    .instance
+                                    .persistImageToAppDir(
                                   catchId: catchId,
                                   sourcePath: newPath,
                                 );
 
-                                // 2️⃣ Enqueue upload
                                 await UploadQueueService.instance.enqueue(
                                   catchId: catchId,
                                   localPath: persisted,
                                 );
 
-                                // 3️⃣ Update Firestore state
                                 await widget.catchRef.update({
                                   'localPhotoPath': persisted,
                                   'uploadStatus': 'pending',
@@ -614,13 +631,11 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                                   'updatedAt': FieldValue.serverTimestamp(),
                                 });
 
-                                // 4️⃣ Kick the worker
                                 UploadQueueService.instance.processQueue();
                               } finally {
                                 if (mounted) setState(() => _busy = false);
                               }
                             },
-
                             icon: const Icon(Icons.photo_camera),
                             label: Text(l10n.retake),
                           ),
@@ -632,7 +647,7 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
 
                 const SizedBox(height: 16),
 
-                // BIG stats (tap to edit, auto-save)
+                // 2 big stats first: weight, length
                 Row(
                   children: [
                     Expanded(
@@ -665,13 +680,17 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(12),
                         onTap: () async {
-                          final initial = (length is num) ? length.toInt() : null;
+                          final initial =
+                              (length is num) ? length.toInt() : null;
                           final v = await _editCmAutoSave(
                             l10n: l10n,
                             initial: initial,
                           );
                           if (v == initial) return;
-                          await _updateField(data: data, patch: {'lengthCm': v});
+                          await _updateField(
+                            data: data,
+                            patch: {'lengthCm': v},
+                          );
                         },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -692,7 +711,7 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                 const Divider(height: 1),
                 const SizedBox(height: 12),
 
-                // Other fields (tap to edit, auto-save)
+                // 1) Species
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(l10n.speciesLabel),
@@ -707,6 +726,64 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                     await _updateField(data: data, patch: {'species': v});
                   },
                 ),
+
+                // 4) Rig
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.rigLabel),
+                  subtitle: Text(
+                    (rig == null || rig.isEmpty) ? l10n.optional : rig,
+                  ),
+                  onTap: () async {
+                    final v = await _editTextBottomSheetAutoSave(
+                      l10n: l10n,
+                      title: l10n.rigLabel,
+                      initial: rig,
+                    );
+                    if (v == rig) return;
+                    await _updateField(data: data, patch: {'rig': v});
+                  },
+                ),
+
+                // 5) Groundbait
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.groundbaitLabel),
+                  subtitle: Text(
+                    (groundbait == null || groundbait.isEmpty)
+                        ? l10n.optional
+                        : groundbait,
+                  ),
+                  onTap: () async {
+                    final v = await _editTextBottomSheetAutoSave(
+                      l10n: l10n,
+                      title: l10n.groundbaitLabel,
+                      initial: groundbait,
+                    );
+                    if (v == groundbait) return;
+                    await _updateField(data: data, patch: {'groundbait': v});
+                  },
+                ),
+
+                // 6) Bait/Lure
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.baitLureLabel),
+                  subtitle: Text(
+                    (bait == null || bait.isEmpty) ? l10n.optional : bait,
+                  ),
+                  onTap: () async {
+                    final v = await _editTextBottomSheetAutoSave(
+                      l10n: l10n,
+                      title: l10n.baitLureLabel,
+                      initial: bait,
+                    );
+                    if (v == bait) return;
+                    await _updateField(data: data, patch: {'bait': v});
+                  },
+                ),
+
+                // Location stays (not in your requested order list, but still useful)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(l10n.locationLabel),
@@ -725,12 +802,13 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                     await _updateField(data: data, patch: {'location': v});
                   },
                 ),
+
                 if (dateText != null)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(l10n.caughtOn),
                     subtitle: Text(dateText),
-                    enabled: false, // read-only for now
+                    enabled: false,
                   ),
               ],
             ),

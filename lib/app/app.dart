@@ -21,7 +21,6 @@ class App extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
 
-      // ✅ Localization wiring (generated into lib/l10n_gen/)
       localizationsDelegates: const [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
@@ -29,12 +28,11 @@ class App extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-
-      // ✅ Force Bulgarian
       locale: locale ?? const Locale('bg'),
 
       home: StreamBuilder<User?>(
-        stream: FirebaseAuth.instance.authStateChanges(),
+        // ✅ IMPORTANT: reacts to emailVerified changes after user.reload()
+        stream: FirebaseAuth.instance.userChanges(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Scaffold(
@@ -47,7 +45,6 @@ class App extends StatelessWidget {
             return const LoginScreen();
           }
 
-          // ✅ Require email verification for email/password users
           final hasPasswordProvider =
               user.providerData.any((p) => p.providerId == 'password');
 

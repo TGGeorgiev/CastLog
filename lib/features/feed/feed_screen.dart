@@ -1,3 +1,4 @@
+// (same imports as your current file)
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -34,6 +35,11 @@ class _FeedScreenState extends State<FeedScreen> {
   String? _errorDebugDetails;
 
   final Map<String, String> _downloadUrlCache = {};
+
+  // Cache display names by uid (fallback only)
+  final Map<String, String> _userNameCache = {};
+  final Map<String, Future<String>> _userNameInFlight = {};
+
   Timer? _loadMoreDebounce;
 
   @override
@@ -163,7 +169,6 @@ class _FeedScreenState extends State<FeedScreen> {
 
   void _applyError(Object e) {
     final l10n = AppLocalizations.of(context)!;
-
     setState(() {
       _errorUserMessage = l10n.errorGeneric;
       _errorDebugDetails = e.toString();
@@ -187,6 +192,43 @@ class _FeedScreenState extends State<FeedScreen> {
     } catch (_) {
       return null;
     }
+  }
+
+  // Fallback only (for old docs without authorName)
+  Future<String> _resolvePosterNameFromUsers(String uid) {
+    final l10n = AppLocalizations.of(context)!;
+
+    final cached = _userNameCache[uid];
+    if (cached != null) return Future.value(cached);
+
+    final inFlight = _userNameInFlight[uid];
+    if (inFlight != null) return inFlight;
+
+    final fut = () async {
+      try {
+        final doc = await _firestore
+            .collection('users')
+            .doc(uid)
+            .get(const GetOptions(source: Source.serverAndCache))
+            .timeout(const Duration(seconds: 8));
+
+        final data = doc.data();
+        final displayName = (data?['displayName'] ?? '').toString().trim();
+        final name = displayName.isNotEmpty ? displayName : l10n.anonymousUser;
+
+        _userNameCache[uid] = name;
+        return name;
+      } catch (_) {
+        final name = l10n.anonymousUser;
+        _userNameCache[uid] = name;
+        return name;
+      } finally {
+        _userNameInFlight.remove(uid);
+      }
+    }();
+
+    _userNameInFlight[uid] = fut;
+    return fut;
   }
 
   String _formatDate(dynamic ts) {
@@ -219,9 +261,7 @@ class _FeedScreenState extends State<FeedScreen> {
   Widget _buildBody(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
-    if (_isInitialLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    if (_isInitialLoading) return const Center(child: CircularProgressIndicator());
 
     if (_errorUserMessage != null && _items.isEmpty) {
       return Center(
@@ -230,10 +270,7 @@ class _FeedScreenState extends State<FeedScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                _errorUserMessage!,
-                textAlign: TextAlign.center,
-              ),
+              Text(_errorUserMessage!, textAlign: TextAlign.center),
               if (kDebugMode && _errorDebugDetails != null) ...[
                 const SizedBox(height: 10),
                 Text(
@@ -298,6 +335,7 @@ class _FeedScreenState extends State<FeedScreen> {
           return _PublicCatchCard(
             data: _items[index].data(),
             resolvePhotoUrl: _resolvePhotoUrl,
+            resolvePosterNameFromUsers: _resolvePosterNameFromUsers,
             formatDate: _formatDate,
           );
         },
@@ -310,11 +348,13 @@ class _PublicCatchCard extends StatelessWidget {
   const _PublicCatchCard({
     required this.data,
     required this.resolvePhotoUrl,
+    required this.resolvePosterNameFromUsers,
     required this.formatDate,
   });
 
   final Map<String, dynamic> data;
   final Future<String?> Function(Map<String, dynamic>) resolvePhotoUrl;
+  final Future<String> Function(String uid) resolvePosterNameFromUsers;
   final String Function(dynamic) formatDate;
 
   String? _formatKg(dynamic v) {
@@ -328,6 +368,15 @@ class _PublicCatchCard extends StatelessWidget {
   String? _formatCm(dynamic v) {
     if (v is num) return v.round().toString();
     return null;
+  }
+
+  String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    final first = parts.first.characters.isNotEmpty ? parts.first.characters.first : '?';
+    if (parts.length == 1) return first.toUpperCase();
+    final second = parts[1].characters.isNotEmpty ? parts[1].characters.first : '';
+    return (first + second).toUpperCase();
   }
 
   @override
@@ -346,9 +395,13 @@ class _PublicCatchCard extends StatelessWidget {
     final metaParts = <String>[];
     if (weight != null) metaParts.add('$weight ${l10n.kgUnit}');
     if (length != null) metaParts.add('$length ${l10n.cmUnit}');
-    if (location != null && location.trim().isNotEmpty) {
-      metaParts.add(location.trim());
-    }
+    if (location != null && location.trim().isNotEmpty) metaParts.add(location.trim());
+
+    final uid = (data['uid'] ?? '').toString().trim();
+
+    // ✅ NEW: prefer denormalized authorName
+    final authorNameRaw = (data['authorName'] ?? '').toString().trim();
+    final hasAuthorName = authorNameRaw.isNotEmpty;
 
     return Padding(
       padding: const EdgeInsets.all(12),
@@ -356,6 +409,46 @@ class _PublicCatchCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (uid.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                child: hasAuthorName
+                    ? Row(
+                        children: [
+                          CircleAvatar(radius: 16, child: Text(_initials(authorNameRaw))),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              authorNameRaw,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                          ),
+                        ],
+                      )
+                    : FutureBuilder<String>(
+                        future: resolvePosterNameFromUsers(uid),
+                        builder: (context, snap) {
+                          final name = snap.data ?? l10n.anonymousUser;
+                          return Row(
+                            children: [
+                              CircleAvatar(radius: 16, child: Text(_initials(name))),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+              ),
+
             FutureBuilder<String?>(
               future: resolvePhotoUrl(data),
               builder: (context, snap) {
@@ -387,27 +480,21 @@ class _PublicCatchCard extends StatelessWidget {
                 );
               },
             ),
+
             Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    species,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  Text(species, style: Theme.of(context).textTheme.titleMedium),
                   if (metaParts.isNotEmpty) ...[
                     const SizedBox(height: 4),
-                    Text(
-                      metaParts.join(' • '),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+                    Text(metaParts.join(' • '),
+                        style: Theme.of(context).textTheme.bodySmall),
                   ],
                   const SizedBox(height: 4),
-                  Text(
-                    formatDate(data['caughtAt']),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                  Text(formatDate(data['caughtAt']),
+                      style: Theme.of(context).textTheme.bodySmall),
                 ],
               ),
             ),

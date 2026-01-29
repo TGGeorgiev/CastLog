@@ -33,11 +33,17 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   late final TextEditingController _speciesCtrl;
   late final TextEditingController _weightCtrl;
   late final TextEditingController _lengthCtrl;
+  late final TextEditingController _rigCtrl;
+  late final TextEditingController _groundbaitCtrl;
+  late final TextEditingController _baitCtrl;
   late final TextEditingController _locationCtrl;
 
   final _speciesFocus = FocusNode();
   final _weightFocus = FocusNode();
   final _lengthFocus = FocusNode();
+  final _rigFocus = FocusNode();
+  final _groundbaitFocus = FocusNode();
+  final _baitFocus = FocusNode();
   final _locationFocus = FocusNode();
 
   DateTime? _caughtDate;
@@ -54,8 +60,6 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     final d = widget.initialData ?? const <String, dynamic>{};
 
     _speciesCtrl = TextEditingController(text: (d['species'] ?? '').toString());
-    _locationCtrl =
-        TextEditingController(text: (d['location'] ?? '').toString());
 
     final weight = d['weightKg'];
     _weightCtrl =
@@ -64,6 +68,14 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     final length = d['lengthCm'];
     _lengthCtrl =
         TextEditingController(text: (length is num) ? length.toString() : '');
+
+    _rigCtrl = TextEditingController(text: (d['rig'] ?? '').toString());
+    _groundbaitCtrl =
+        TextEditingController(text: (d['groundbait'] ?? '').toString());
+    _baitCtrl = TextEditingController(text: (d['bait'] ?? '').toString());
+
+    _locationCtrl =
+        TextEditingController(text: (d['location'] ?? '').toString());
 
     final photoUrl = d['photoUrl'];
     if (photoUrl is String && photoUrl.isNotEmpty) {
@@ -89,11 +101,17 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     _speciesCtrl.dispose();
     _weightCtrl.dispose();
     _lengthCtrl.dispose();
+    _rigCtrl.dispose();
+    _groundbaitCtrl.dispose();
+    _baitCtrl.dispose();
     _locationCtrl.dispose();
 
     _speciesFocus.dispose();
     _weightFocus.dispose();
     _lengthFocus.dispose();
+    _rigFocus.dispose();
+    _groundbaitFocus.dispose();
+    _baitFocus.dispose();
     _locationFocus.dispose();
 
     super.dispose();
@@ -138,7 +156,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       context: context,
       initialDate: initial,
       firstDate: DateTime(2000),
-      lastDate: today, // ✅ blocks future dates
+      lastDate: today,
     );
 
     if (picked == null) return;
@@ -216,8 +234,52 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     );
   }
 
-  void _fireAndForget(Future<void> f) {
-    f.catchError((_) {});
+  /// ✅ For new docs: NEVER return FieldValue.delete(). Just omit fields.
+  Map<String, dynamic> _authorDataForCreate({
+    required bool makePublic,
+    required AppLocalizations l10n,
+    required User user,
+  }) {
+    if (!makePublic) return const <String, dynamic>{};
+
+    final displayName = (user.displayName ?? '').trim();
+    final authorName =
+        displayName.isNotEmpty ? displayName : l10n.anonymousUser;
+
+    final photoUrl = (user.photoURL ?? '').trim();
+
+    return <String, dynamic>{
+      'authorName': authorName,
+      if (photoUrl.isNotEmpty) 'authorPhotoUrl': photoUrl,
+    };
+  }
+
+  /// ✅ For updates: delete is allowed.
+  Map<String, dynamic> _authorPatchForUpdate({
+    required bool makePublic,
+    required AppLocalizations l10n,
+    required User user,
+  }) {
+    if (!makePublic) {
+      return <String, dynamic>{
+        'authorName': FieldValue.delete(),
+        'authorPhotoUrl': FieldValue.delete(),
+      };
+    }
+
+    final displayName = (user.displayName ?? '').trim();
+    final authorName =
+        displayName.isNotEmpty ? displayName : l10n.anonymousUser;
+
+    final photoUrl = (user.photoURL ?? '').trim();
+
+    return <String, dynamic>{
+      'authorName': authorName,
+      if (photoUrl.isNotEmpty)
+        'authorPhotoUrl': photoUrl
+      else
+        'authorPhotoUrl': FieldValue.delete(),
+    };
   }
 
   Future<void> _save({required bool makePublic}) async {
@@ -256,22 +318,31 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       final location = _locationCtrl.text.trim();
       final weightKg = _parseKg(_weightCtrl.text);
       final lengthCm = _parseCm(_lengthCtrl.text);
-      final caughtAt = Timestamp.fromDate(_caughtDate!);
 
+      final rig = _rigCtrl.text.trim();
+      final groundbait = _groundbaitCtrl.text.trim();
+      final bait = _baitCtrl.text.trim();
+
+      final caughtAt = Timestamp.fromDate(_caughtDate!);
       final chosenPath = _localImagePath;
 
       if (widget.isEdit) {
         final catchId = widget.catchRef!.id;
 
-        _fireAndForget(widget.catchRef!.update({
+        // ✅ Await the main update (never swallow it)
+        await widget.catchRef!.update({
           'species': species.isEmpty ? null : species,
           'weightKg': weightKg,
           'lengthCm': lengthCm,
+          'rig': rig.isEmpty ? null : rig,
+          'groundbait': groundbait.isEmpty ? null : groundbait,
+          'bait': bait.isEmpty ? null : bait,
           'location': location.isEmpty ? null : location,
           'caughtAt': caughtAt,
           'isPublic': makePublic,
+          ..._authorPatchForUpdate(makePublic: makePublic, l10n: l10n, user: user),
           'updatedAt': FieldValue.serverTimestamp(),
-        }));
+        });
 
         if (chosenPath != null && chosenPath.isNotEmpty) {
           _setStatus(l10n.savingPhotoOffline);
@@ -287,14 +358,14 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
             localPath: persisted,
           );
 
-          _fireAndForget(widget.catchRef!.update({
+          await widget.catchRef!.update({
             'uploadStatus': 'pending',
             'lastUploadError': FieldValue.delete(),
             'hasPhoto': false,
             'photoUrl': null,
             'photoPath': null,
             'updatedAt': FieldValue.serverTimestamp(),
-          }));
+          });
 
           UploadQueueService.instance.processQueue();
         }
@@ -313,21 +384,26 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
         final docRef = FirebaseFirestore.instance.collection('catches').doc();
         final catchId = docRef.id;
 
-        _fireAndForget(docRef.set({
+        // ✅ Await the main set (writes to cache even offline)
+        await docRef.set({
           'uid': user.uid,
           'species': species.isEmpty ? null : species,
           'weightKg': weightKg,
           'lengthCm': lengthCm,
+          'rig': rig.isEmpty ? null : rig,
+          'groundbait': groundbait.isEmpty ? null : groundbait,
+          'bait': bait.isEmpty ? null : bait,
           'location': location.isEmpty ? null : location,
           'caughtAt': caughtAt,
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
           'isPublic': makePublic,
+          ..._authorDataForCreate(makePublic: makePublic, l10n: l10n, user: user),
           'hasPhoto': false,
           'photoPath': null,
           'photoUrl': null,
           'uploadStatus': 'pending',
-        }));
+        });
 
         _setStatus(l10n.savingPhotoOffline);
 
@@ -403,6 +479,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     onTap: _pickCaughtDate,
                   ),
                   const SizedBox(height: 8),
+
                   TextFormField(
                     controller: _speciesCtrl,
                     focusNode: _speciesFocus,
@@ -440,7 +517,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     focusNode: _lengthFocus,
                     textInputAction: TextInputAction.next,
                     onFieldSubmitted: (_) =>
-                        FocusScope.of(context).requestFocus(_locationFocus),
+                        FocusScope.of(context).requestFocus(_rigFocus),
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
                       labelText: l10n.lengthLabel,
@@ -453,6 +530,42 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                       if (cm < 1 || cm > 500) return l10n.lengthRangeError;
                       return null;
                     },
+                  ),
+                  TextFormField(
+                    controller: _rigCtrl,
+                    focusNode: _rigFocus,
+                    textInputAction: TextInputAction.next,
+                    onFieldSubmitted: (_) => FocusScope.of(context)
+                        .requestFocus(_groundbaitFocus),
+                    decoration: InputDecoration(
+                      labelText: l10n.rigLabel,
+                      hintText: l10n.optional,
+                    ),
+                    maxLength: 80,
+                  ),
+                  TextFormField(
+                    controller: _groundbaitCtrl,
+                    focusNode: _groundbaitFocus,
+                    textInputAction: TextInputAction.next,
+                    onFieldSubmitted: (_) =>
+                        FocusScope.of(context).requestFocus(_baitFocus),
+                    decoration: InputDecoration(
+                      labelText: l10n.groundbaitLabel,
+                      hintText: l10n.optional,
+                    ),
+                    maxLength: 80,
+                  ),
+                  TextFormField(
+                    controller: _baitCtrl,
+                    focusNode: _baitFocus,
+                    textInputAction: TextInputAction.next,
+                    onFieldSubmitted: (_) =>
+                        FocusScope.of(context).requestFocus(_locationFocus),
+                    decoration: InputDecoration(
+                      labelText: l10n.baitLureLabel,
+                      hintText: l10n.optional,
+                    ),
+                    maxLength: 80,
                   ),
                   TextFormField(
                     controller: _locationCtrl,

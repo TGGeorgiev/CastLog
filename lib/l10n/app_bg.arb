@@ -174,12 +174,12 @@
   "confirmPassword": "Повтори паролата",
   "passwordsDoNotMatch": "Паролите не съвпадат",
   "emailNotVerified": "Имейлът не е потвърден. Потвърди го преди да влезеш.",
-  "verificationEmailSent": "Изпратихме имейл за потвърждение. Провери входящата поща.",
+  "verificationEmailSent": "Изпратихме имейл за потвърждение. Отвори пощата си и натисни линка за потвърждение, след това опитай отново.",
 
   "resetPasswordTitle": "Смяна на парола",
   "send": "Изпрати",
 
-  "authOffline": "Нямаш интернет връзка. Опитай отново, когато имаш интернет.",
+  "authOffline": "Нямаш интернет връзка. Проверете връзката и опитайте отново.",
   "showHidePassword": "Покажи/скрий паролата",
 
   "verifyEmailTitle": "Потвърди имейл",
@@ -189,5 +189,12 @@
   "iVerifiedCheckAgain": "Потвърдих — провери отново",
   "resendVerificationEmail": "Изпрати отново имейл",
   "verifyEmailSpamHint": "Съвет: Провери Спам/Промоции.",
-  "emailVerifiedSuccess": "Имейлът е потвърден ✅"
+  "emailVerifiedSuccess": "Имейлът е потвърден ✅",
+  "verificationEmailTooSoon": "Вече изпратихме имейл. Моля, изчакай малко и опитай отново.",
+  "sendingEmail": "Изпращаме имейл…",
+  "checkingVerification": "Проверяваме потвърждението…",
+  "anonymousUser": "Анонимен рибар",
+  "rigLabel": "Монтаж",
+  "groundbaitLabel": "Захранка",
+  "baitLureLabel": "Стръв/примамка"
 }

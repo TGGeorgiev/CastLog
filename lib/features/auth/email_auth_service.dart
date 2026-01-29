@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -24,6 +26,7 @@ class EmailAuthService {
     if (user != null) {
       await _upsertUserDoc(user);
     }
+
     return cred;
   }
 
@@ -38,12 +41,15 @@ class EmailAuthService {
 
     final user = cred.user;
     if (user != null) {
-      // Send verification email immediately
+      // ✅ Send verification email
       await user.sendEmailVerification();
 
-      // Create user doc (createdAt only once). lastLogin will still get updated,
-      // but the app will block login until verified.
+      // ✅ Create user doc
       await _upsertUserDoc(user, isNew: true);
+
+      // ✅ IMPORTANT: DO NOT SIGN OUT HERE.
+      // We WANT the user to remain signed in so the app shows VerifyEmailScreen
+      // and stays there until the email is verified.
     }
 
     return cred;
@@ -56,6 +62,7 @@ class EmailAuthService {
   Future<void> resendVerificationEmail() async {
     final user = _auth.currentUser;
     if (user == null) return;
+    if (user.emailVerified) return;
     await user.sendEmailVerification();
   }
 
@@ -76,5 +83,11 @@ class EmailAuthService {
     }
 
     await ref.set(data, SetOptions(merge: true));
+  }
+
+  static bool isOfflineError(Object e) {
+    if (e is SocketException) return true;
+    if (e is FirebaseAuthException) return e.code == 'network-request-failed';
+    return false;
   }
 }

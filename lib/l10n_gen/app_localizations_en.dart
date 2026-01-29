@@ -409,7 +409,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get emailNotVerified =>
-      'Email not verified. Please verify your email before logging in.';
+      'Email not verified. Open your inbox, confirm your email, then try again.';
 
   @override
   String get verificationEmailSent =>
@@ -422,8 +422,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get send => 'Send';
 
   @override
-  String get authOffline =>
-      'Looks like you’re offline. Please try again when you have internet.';
+  String get authOffline => 'No internet connection. Please try again.';
 
   @override
   String get showHidePassword => 'Show/hide password';
@@ -447,4 +446,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get emailVerifiedSuccess => 'Email verified ✅ You can continue.';
+
+  @override
+  String get verificationEmailTooSoon =>
+      'A verification email was already sent. Please wait a bit and try again.';
+
+  @override
+  String get sendingEmail => 'Sending email…';
+
+  @override
+  String get checkingVerification => 'Checking verification…';
+
+  @override
+  String get anonymousUser => 'Anonymous angler';
+
+  @override
+  String get rigLabel => 'Rig';
+
+  @override
+  String get groundbaitLabel => 'Groundbait';
+
+  @override
+  String get baitLureLabel => 'Bait/Lure';
 }

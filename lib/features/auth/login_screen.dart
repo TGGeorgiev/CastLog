@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
 
 import 'package:fishlog_app/l10n_gen/app_localizations.dart';
 
@@ -52,22 +53,45 @@ class _LoginScreenState extends State<LoginScreen>
     super.dispose();
   }
 
+  void _clearEmailForm() {
+    _emailCtrl.clear();
+    _passwordCtrl.clear();
+    _confirmCtrl.clear();
+  }
+
   String _mapAuthError(AppLocalizations l10n, String code) {
     switch (code) {
       case 'network-request-failed':
         return l10n.authOffline;
+
       case 'user-not-found':
       case 'wrong-password':
+      case 'invalid-credential':
+      case 'invalid-login-credentials':
         return l10n.invalidEmailOrPassword;
+
       case 'email-already-in-use':
         return l10n.emailAlreadyInUse;
+
       case 'weak-password':
         return l10n.weakPassword;
+
       case 'invalid-email':
         return l10n.enterValidEmail;
+
       default:
         return l10n.errorGeneric;
     }
+  }
+
+  bool _looksLikeOfflinePlatformError(PlatformException e) {
+    final code = e.code.toLowerCase();
+    final msg = (e.message ?? '').toLowerCase();
+    return code.contains('network') ||
+        msg.contains('network') ||
+        msg.contains('offline') ||
+        msg.contains('no internet') ||
+        msg.contains('connection');
   }
 
   Future<void> _signInWithGoogle() async {
@@ -84,10 +108,12 @@ class _LoginScreenState extends State<LoginScreen>
       // Auth gate will navigate.
     } on FirebaseAuthException catch (e) {
       setState(() => _error = _mapAuthError(l10n, e.code));
+    } on PlatformException catch (e) {
+      setState(() => _error = _looksLikeOfflinePlatformError(e)
+          ? l10n.authOffline
+          : l10n.googleSignInFailed);
     } catch (e) {
-      setState(() {
-        _error = kDebugMode ? e.toString() : l10n.googleSignInFailed;
-      });
+      setState(() => _error = kDebugMode ? e.toString() : l10n.googleSignInFailed);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -125,38 +151,36 @@ class _LoginScreenState extends State<LoginScreen>
       if (_isRegister) {
         await _emailAuth.register(email: email, password: password);
 
-        // After registering, sign out immediately and require verification.
-        await FirebaseAuth.instance.signOut();
-
         if (!mounted) return;
+
+        _clearEmailForm();
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.verificationEmailSent)),
         );
 
         setState(() {
           _isRegister = false;
-          _passwordCtrl.clear();
-          _confirmCtrl.clear();
+          _obscurePassword = true;
+          _obscureConfirm = true;
         });
 
+        // App will show VerifyEmailScreen automatically (user is signed in).
         return;
       }
 
       // Login
       final cred = await _emailAuth.signIn(email: email, password: password);
-
       final user = cred.user;
       if (user == null) return;
 
-      // Enforce email verification
       await user.reload();
       final refreshed = FirebaseAuth.instance.currentUser;
 
       if (refreshed != null && !refreshed.emailVerified) {
-        await FirebaseAuth.instance.signOut();
-
-        if (!mounted) return;
-        setState(() => _error = l10n.emailNotVerified);
+        // ✅ IMPORTANT CHANGE:
+        // Do NOT sign out and do NOT show login error.
+        // Let the App gate route to VerifyEmailScreen consistently.
         return;
       }
 
@@ -170,7 +194,7 @@ class _LoginScreenState extends State<LoginScreen>
     }
   }
 
-  Widget _errorBox(BuildContext context, String msg) {
+  Widget _errorBox(String msg) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Container(
@@ -181,10 +205,7 @@ class _LoginScreenState extends State<LoginScreen>
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Colors.red.withOpacity(0.25)),
         ),
-        child: Text(
-          msg,
-          style: const TextStyle(color: Colors.red),
-        ),
+        child: Text(msg, style: const TextStyle(color: Colors.red)),
       ),
     );
   }
@@ -211,14 +232,8 @@ class _LoginScreenState extends State<LoginScreen>
         bottom: TabBar(
           controller: _tabController,
           tabs: [
-            Tab(
-              icon: const Icon(Icons.g_mobiledata),
-              text: l10n.googleTab,
-            ),
-            Tab(
-              icon: const Icon(Icons.mail_outline),
-              text: l10n.emailTab,
-            ),
+            Tab(icon: const Icon(Icons.g_mobiledata), text: l10n.googleTab),
+            Tab(icon: const Icon(Icons.mail_outline), text: l10n.emailTab),
           ],
         ),
       ),
@@ -227,7 +242,7 @@ class _LoginScreenState extends State<LoginScreen>
           constraints: const BoxConstraints(maxWidth: 520),
           child: Column(
             children: [
-              if (_error != null) _errorBox(context, _error!),
+              if (_error != null) _errorBox(_error!),
               Expanded(
                 child: TabBarView(
                   controller: _tabController,
@@ -247,10 +262,7 @@ class _LoginScreenState extends State<LoginScreen>
                               ),
                             ),
                             const SizedBox(height: 12),
-                            Text(
-                              l10n.googleLoginHint,
-                              textAlign: TextAlign.center,
-                            ),
+                            Text(l10n.googleLoginHint, textAlign: TextAlign.center),
                             if (_loading) ...[
                               const SizedBox(height: 16),
                               const CircularProgressIndicator(),
@@ -287,9 +299,7 @@ class _LoginScreenState extends State<LoginScreen>
                                             _obscurePassword = !_obscurePassword;
                                           }),
                                   icon: Icon(
-                                    _obscurePassword
-                                        ? Icons.visibility
-                                        : Icons.visibility_off,
+                                    _obscurePassword ? Icons.visibility : Icons.visibility_off,
                                   ),
                                 ),
                               ),
@@ -311,9 +321,7 @@ class _LoginScreenState extends State<LoginScreen>
                                               _obscureConfirm = !_obscureConfirm;
                                             }),
                                     icon: Icon(
-                                      _obscureConfirm
-                                          ? Icons.visibility
-                                          : Icons.visibility_off,
+                                      _obscureConfirm ? Icons.visibility : Icons.visibility_off,
                                     ),
                                   ),
                                 ),
@@ -325,8 +333,7 @@ class _LoginScreenState extends State<LoginScreen>
                               width: double.infinity,
                               child: FilledButton(
                                 onPressed: _loading ? null : _submitEmail,
-                                child:
-                                    Text(_isRegister ? l10n.register : l10n.login),
+                                child: Text(_isRegister ? l10n.register : l10n.login),
                               ),
                             ),
 
@@ -338,12 +345,13 @@ class _LoginScreenState extends State<LoginScreen>
                                       setState(() {
                                         _isRegister = !_isRegister;
                                         _error = null;
+                                        _obscurePassword = true;
+                                        _obscureConfirm = true;
                                       });
+                                      _clearEmailForm();
                                     },
                               child: Text(
-                                _isRegister
-                                    ? l10n.alreadyHaveAccount
-                                    : l10n.createAccount,
+                                _isRegister ? l10n.alreadyHaveAccount : l10n.createAccount,
                               ),
                             ),
 
@@ -354,8 +362,7 @@ class _LoginScreenState extends State<LoginScreen>
                                     : () {
                                         Navigator.of(context).push(
                                           MaterialPageRoute(
-                                            builder: (_) =>
-                                                const ForgotPasswordScreen(),
+                                            builder: (_) => const ForgotPasswordScreen(),
                                           ),
                                         );
                                       },

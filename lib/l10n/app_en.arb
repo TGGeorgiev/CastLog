@@ -173,13 +173,13 @@
 
   "confirmPassword": "Confirm password",
   "passwordsDoNotMatch": "Passwords do not match",
-  "emailNotVerified": "Email not verified. Please verify your email before logging in.",
+  "emailNotVerified": "Email not verified. Open your inbox, confirm your email, then try again.",
   "verificationEmailSent": "Verification email sent. Please check your inbox.",
 
   "resetPasswordTitle": "Reset password",
   "send": "Send",
 
-  "authOffline": "Looks like you’re offline. Please try again when you have internet.",
+  "authOffline": "No internet connection. Please try again.",
   "showHidePassword": "Show/hide password",
 
   "verifyEmailTitle": "Verify email",
@@ -189,5 +189,12 @@
   "iVerifiedCheckAgain": "I verified — check again",
   "resendVerificationEmail": "Resend verification email",
   "verifyEmailSpamHint": "Tip: Check Spam/Promotions folders.",
-  "emailVerifiedSuccess": "Email verified ✅ You can continue."
+  "emailVerifiedSuccess": "Email verified ✅ You can continue.",
+  "verificationEmailTooSoon": "A verification email was already sent. Please wait a bit and try again.",
+  "sendingEmail": "Sending email…",
+  "checkingVerification": "Checking verification…",
+  "anonymousUser": "Anonymous angler","rigLabel": "Rig",
+  "groundbaitLabel": "Groundbait",
+  "baitLureLabel": "Bait/Lure"
+
 }

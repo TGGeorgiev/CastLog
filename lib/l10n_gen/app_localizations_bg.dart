@@ -413,7 +413,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get verificationEmailSent =>
-      'Изпратихме имейл за потвърждение. Провери входящата поща.';
+      'Изпратихме имейл за потвърждение. Отвори пощата си и натисни линка за потвърждение, след това опитай отново.';
 
   @override
   String get resetPasswordTitle => 'Смяна на парола';
@@ -423,7 +423,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get authOffline =>
-      'Нямаш интернет връзка. Опитай отново, когато имаш интернет.';
+      'Нямаш интернет връзка. Проверете връзката и опитайте отново.';
 
   @override
   String get showHidePassword => 'Покажи/скрий паролата';
@@ -447,4 +447,26 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get emailVerifiedSuccess => 'Имейлът е потвърден ✅';
+
+  @override
+  String get verificationEmailTooSoon =>
+      'Вече изпратихме имейл. Моля, изчакай малко и опитай отново.';
+
+  @override
+  String get sendingEmail => 'Изпращаме имейл…';
+
+  @override
+  String get checkingVerification => 'Проверяваме потвърждението…';
+
+  @override
+  String get anonymousUser => 'Анонимен рибар';
+
+  @override
+  String get rigLabel => 'Монтаж';
+
+  @override
+  String get groundbaitLabel => 'Захранка';
+
+  @override
+  String get baitLureLabel => 'Стръв/примамка';
 }
