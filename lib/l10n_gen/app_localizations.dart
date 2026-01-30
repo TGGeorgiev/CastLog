@@ -955,6 +955,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Bait/Lure'**
   String get baitLureLabel;
+
+  /// No description provided for @commonOk.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get commonOk;
+
+  /// No description provided for @commonCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get commonCancel;
+
+  /// No description provided for @commonSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get commonSave;
+
+  /// No description provided for @commonConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get commonConfirm;
+
+  /// No description provided for @commonSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved.'**
+  String get commonSaved;
+
+  /// No description provided for @commonGenericError.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Please try again.'**
+  String get commonGenericError;
+
+  /// No description provided for @settingsSectionAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get settingsSectionAccount;
+
+  /// No description provided for @settingsSectionInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Info'**
+  String get settingsSectionInfo;
+
+  /// No description provided for @settingsDefaultUserName.
+  ///
+  /// In en, this message translates to:
+  /// **'User'**
+  String get settingsDefaultUserName;
+
+  /// No description provided for @settingsDisplayNameNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set (a default name will be shown in the community)'**
+  String get settingsDisplayNameNotSet;
+
+  /// No description provided for @settingsDisplayNameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Name in Community'**
+  String get settingsDisplayNameTitle;
+
+  /// No description provided for @settingsDisplayNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. George'**
+  String get settingsDisplayNameHint;
+
+  /// No description provided for @settingsDisplayNameHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'This name is visible to others in the Community.'**
+  String get settingsDisplayNameHelper;
+
+  /// No description provided for @settingsDisplayNameTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Name must be at least 2 characters.'**
+  String get settingsDisplayNameTooShort;
+
+  /// No description provided for @settingsDisplayNameTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Name can be up to 30 characters.'**
+  String get settingsDisplayNameTooLong;
+
+  /// No description provided for @settingsDisplayNameSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Name updated.'**
+  String get settingsDisplayNameSaved;
+
+  /// No description provided for @settingsLogoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Log out'**
+  String get settingsLogoutTitle;
+
+  /// No description provided for @settingsLogoutConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to log out?'**
+  String get settingsLogoutConfirm;
+
+  /// No description provided for @settingsAboutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'About CastLog'**
+  String get settingsAboutTitle;
+
+  /// No description provided for @settingsAboutBody.
+  ///
+  /// In en, this message translates to:
+  /// **'CastLog helps you log your catches and share selected ones in the Community.\n\n• Add catches with a photo and details\n• Share (or unshare) catches anytime\n• Your Community name is editable in Settings\n'**
+  String get settingsAboutBody;
+
+  /// No description provided for @settingsPrivacyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get settingsPrivacyTitle;
+
+  /// No description provided for @settingsPrivacySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What does “Shared” mean?'**
+  String get settingsPrivacySubtitle;
+
+  /// No description provided for @settingsPrivacyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'When a catch is marked as Shared:\n\n• It appears in the Community screen.\n• Others can see the photo and the fields shown in the Community.\n• Your Community name is visible.\n• If you unshare the catch, it disappears from the Community.\n• Be careful with location: it can reveal favorite spots.\n'**
+  String get settingsPrivacyBody;
+
+  /// No description provided for @settingsFeedGroupCoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Core details'**
+  String get settingsFeedGroupCoreTitle;
+
+  /// No description provided for @settingsFeedGroupCoreSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Species, weight, length'**
+  String get settingsFeedGroupCoreSubtitle;
+
+  /// No description provided for @settingsFeedGroupTackleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tackle & bait'**
+  String get settingsFeedGroupTackleTitle;
+
+  /// No description provided for @settingsFeedGroupTackleSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rig, bait/lure, groundbait'**
+  String get settingsFeedGroupTackleSubtitle;
+
+  /// No description provided for @settingsFeedGroupMetaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Time & place'**
+  String get settingsFeedGroupMetaTitle;
+
+  /// No description provided for @settingsFeedGroupMetaSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Date and location (if available)'**
+  String get settingsFeedGroupMetaSubtitle;
+
+  /// No description provided for @settingsDeleteAccountMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get settingsDeleteAccountMenu;
+
+  /// No description provided for @settingsDeleteAccountMenuHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletes your account and all your catches/photos'**
+  String get settingsDeleteAccountMenuHint;
+
+  /// No description provided for @settingsDeleteAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get settingsDeleteAccountTitle;
+
+  /// No description provided for @settingsDeleteAccountBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This will permanently delete your account and all your catches (including photos). This cannot be undone.'**
+  String get settingsDeleteAccountBody;
+
+  /// No description provided for @settingsDeleteAccountConfirmWord.
+  ///
+  /// In en, this message translates to:
+  /// **'DELETE'**
+  String get settingsDeleteAccountConfirmWord;
+
+  /// No description provided for @settingsDeleteAccountTypeToConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'To confirm, type: {word}'**
+  String settingsDeleteAccountTypeToConfirm(Object word);
+
+  /// No description provided for @settingsDeleteAccountAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get settingsDeleteAccountAction;
+
+  /// No description provided for @settingsDeleteAccountNotConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete cancelled / not confirmed.'**
+  String get settingsDeleteAccountNotConfirmed;
+
+  /// No description provided for @settingsReauthPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm with password'**
+  String get settingsReauthPasswordTitle;
+
+  /// No description provided for @settingsReauthPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get settingsReauthPasswordLabel;
+
+  /// No description provided for @settingsReauthFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmation failed. {message}'**
+  String settingsReauthFailed(Object message);
+
+  /// No description provided for @settingsDeleteRequiresRecentLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in again and try deleting your account.'**
+  String get settingsDeleteRequiresRecentLogin;
+
+  /// No description provided for @settingsDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete failed. {message}'**
+  String settingsDeleteFailed(Object message);
+
+  /// No description provided for @settingsCommunityVisibilityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Community visibility'**
+  String get settingsCommunityVisibilityTitle;
+
+  /// No description provided for @commonApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get commonApply;
+
+  /// No description provided for @settingsLanguageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguageTitle;
+
+  /// No description provided for @settingsLanguageEnglish.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get settingsLanguageEnglish;
+
+  /// No description provided for @settingsLanguageBulgarian.
+  ///
+  /// In en, this message translates to:
+  /// **'Bulgarian'**
+  String get settingsLanguageBulgarian;
 }
 
 class _AppLocalizationsDelegate

@@ -468,4 +468,161 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get baitLureLabel => 'Bait/Lure';
+
+  @override
+  String get commonOk => 'OK';
+
+  @override
+  String get commonCancel => 'Cancel';
+
+  @override
+  String get commonSave => 'Save';
+
+  @override
+  String get commonConfirm => 'Confirm';
+
+  @override
+  String get commonSaved => 'Saved.';
+
+  @override
+  String get commonGenericError => 'Something went wrong. Please try again.';
+
+  @override
+  String get settingsSectionAccount => 'Account';
+
+  @override
+  String get settingsSectionInfo => 'Info';
+
+  @override
+  String get settingsDefaultUserName => 'User';
+
+  @override
+  String get settingsDisplayNameNotSet =>
+      'Not set (a default name will be shown in the community)';
+
+  @override
+  String get settingsDisplayNameTitle => 'Name in Community';
+
+  @override
+  String get settingsDisplayNameHint => 'e.g. George';
+
+  @override
+  String get settingsDisplayNameHelper =>
+      'This name is visible to others in the Community.';
+
+  @override
+  String get settingsDisplayNameTooShort =>
+      'Name must be at least 2 characters.';
+
+  @override
+  String get settingsDisplayNameTooLong => 'Name can be up to 30 characters.';
+
+  @override
+  String get settingsDisplayNameSaved => 'Name updated.';
+
+  @override
+  String get settingsLogoutTitle => 'Log out';
+
+  @override
+  String get settingsLogoutConfirm => 'Are you sure you want to log out?';
+
+  @override
+  String get settingsAboutTitle => 'About CastLog';
+
+  @override
+  String get settingsAboutBody =>
+      'CastLog helps you log your catches and share selected ones in the Community.\n\n• Add catches with a photo and details\n• Share (or unshare) catches anytime\n• Your Community name is editable in Settings\n';
+
+  @override
+  String get settingsPrivacyTitle => 'Privacy';
+
+  @override
+  String get settingsPrivacySubtitle => 'What does “Shared” mean?';
+
+  @override
+  String get settingsPrivacyBody =>
+      'When a catch is marked as Shared:\n\n• It appears in the Community screen.\n• Others can see the photo and the fields shown in the Community.\n• Your Community name is visible.\n• If you unshare the catch, it disappears from the Community.\n• Be careful with location: it can reveal favorite spots.\n';
+
+  @override
+  String get settingsFeedGroupCoreTitle => 'Core details';
+
+  @override
+  String get settingsFeedGroupCoreSubtitle => 'Species, weight, length';
+
+  @override
+  String get settingsFeedGroupTackleTitle => 'Tackle & bait';
+
+  @override
+  String get settingsFeedGroupTackleSubtitle => 'Rig, bait/lure, groundbait';
+
+  @override
+  String get settingsFeedGroupMetaTitle => 'Time & place';
+
+  @override
+  String get settingsFeedGroupMetaSubtitle =>
+      'Date and location (if available)';
+
+  @override
+  String get settingsDeleteAccountMenu => 'Delete account';
+
+  @override
+  String get settingsDeleteAccountMenuHint =>
+      'Deletes your account and all your catches/photos';
+
+  @override
+  String get settingsDeleteAccountTitle => 'Delete account';
+
+  @override
+  String get settingsDeleteAccountBody =>
+      'This will permanently delete your account and all your catches (including photos). This cannot be undone.';
+
+  @override
+  String get settingsDeleteAccountConfirmWord => 'DELETE';
+
+  @override
+  String settingsDeleteAccountTypeToConfirm(Object word) {
+    return 'To confirm, type: $word';
+  }
+
+  @override
+  String get settingsDeleteAccountAction => 'Delete';
+
+  @override
+  String get settingsDeleteAccountNotConfirmed =>
+      'Delete cancelled / not confirmed.';
+
+  @override
+  String get settingsReauthPasswordTitle => 'Confirm with password';
+
+  @override
+  String get settingsReauthPasswordLabel => 'Password';
+
+  @override
+  String settingsReauthFailed(Object message) {
+    return 'Confirmation failed. $message';
+  }
+
+  @override
+  String get settingsDeleteRequiresRecentLogin =>
+      'Please sign in again and try deleting your account.';
+
+  @override
+  String settingsDeleteFailed(Object message) {
+    return 'Delete failed. $message';
+  }
+
+  @override
+  String get settingsCommunityVisibilityTitle => 'Community visibility';
+
+  @override
+  String get commonApply => 'Apply';
+
+  @override
+  String get settingsLanguageTitle => 'Language';
+
+  @override
+  String get settingsLanguageEnglish => 'English';
+
+  @override
+  String get settingsLanguageBulgarian => 'Bulgarian';
 }

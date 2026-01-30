@@ -1,10 +1,11 @@
-// (same imports as your current file)
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:fishlog_app/l10n_gen/app_localizations.dart';
 
@@ -15,7 +16,7 @@ class FeedScreen extends StatefulWidget {
   State<FeedScreen> createState() => _FeedScreenState();
 }
 
-class _FeedScreenState extends State<FeedScreen> {
+class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
   static const int _pageSize = 10;
 
   final _firestore = FirebaseFirestore.instance;
@@ -36,11 +37,13 @@ class _FeedScreenState extends State<FeedScreen> {
 
   final Map<String, String> _downloadUrlCache = {};
 
-  // Cache display names by uid (fallback only)
-  final Map<String, String> _userNameCache = {};
-  final Map<String, Future<String>> _userNameInFlight = {};
+  // ✅ Cache the Future itself so FutureBuilder doesn't restart on rebuild
+  final Map<String, Future<String?>> _photoFutureCache = {};
 
   Timer? _loadMoreDebounce;
+
+  // ✅ Accordion: only one expanded at a time
+  String? _expandedCatchId;
 
   @override
   void initState() {
@@ -85,6 +88,10 @@ class _FeedScreenState extends State<FeedScreen> {
       _items.clear();
       _lastDoc = null;
       _hasMore = true;
+      _expandedCatchId = null;
+
+      // keep memory sane
+      _photoFutureCache.clear();
     });
 
     try {
@@ -113,6 +120,9 @@ class _FeedScreenState extends State<FeedScreen> {
       _isRefreshing = true;
       _errorUserMessage = null;
       _errorDebugDetails = null;
+      _expandedCatchId = null;
+
+      _photoFutureCache.clear();
     });
 
     try {
@@ -169,6 +179,7 @@ class _FeedScreenState extends State<FeedScreen> {
 
   void _applyError(Object e) {
     final l10n = AppLocalizations.of(context)!;
+
     setState(() {
       _errorUserMessage = l10n.errorGeneric;
       _errorDebugDetails = e.toString();
@@ -194,41 +205,18 @@ class _FeedScreenState extends State<FeedScreen> {
     }
   }
 
-  // Fallback only (for old docs without authorName)
-  Future<String> _resolvePosterNameFromUsers(String uid) {
-    final l10n = AppLocalizations.of(context)!;
+  // ✅ Stable Future per photo key
+  Future<String?> _photoFutureFor(Map<String, dynamic> data) {
+    final path = data['photoPath'];
+    final url = data['photoUrl'];
 
-    final cached = _userNameCache[uid];
-    if (cached != null) return Future.value(cached);
+    final key = (path is String && path.isNotEmpty)
+        ? 'path:$path'
+        : (url is String && url.isNotEmpty)
+            ? 'url:$url'
+            : 'none:${data.hashCode}';
 
-    final inFlight = _userNameInFlight[uid];
-    if (inFlight != null) return inFlight;
-
-    final fut = () async {
-      try {
-        final doc = await _firestore
-            .collection('users')
-            .doc(uid)
-            .get(const GetOptions(source: Source.serverAndCache))
-            .timeout(const Duration(seconds: 8));
-
-        final data = doc.data();
-        final displayName = (data?['displayName'] ?? '').toString().trim();
-        final name = displayName.isNotEmpty ? displayName : l10n.anonymousUser;
-
-        _userNameCache[uid] = name;
-        return name;
-      } catch (_) {
-        final name = l10n.anonymousUser;
-        _userNameCache[uid] = name;
-        return name;
-      } finally {
-        _userNameInFlight.remove(uid);
-      }
-    }();
-
-    _userNameInFlight[uid] = fut;
-    return fut;
+    return _photoFutureCache.putIfAbsent(key, () => _resolvePhotoUrl(data));
   }
 
   String _formatDate(dynamic ts) {
@@ -239,9 +227,28 @@ class _FeedScreenState extends State<FeedScreen> {
     return '';
   }
 
+  void _toggleExpanded(String catchId) {
+    setState(() {
+      _expandedCatchId = (_expandedCatchId == catchId) ? null : catchId;
+    });
+  }
+
+  // ✅ IMPORTANT: allow empty list (all unchecked)
+  Set<String> _parseGroups(dynamic raw) {
+    if (raw is List) {
+      return raw
+          .whereType<String>()
+          .toSet()
+          .intersection({'core', 'tackle', 'meta'});
+    }
+    // Missing field => default core
+    return {'core'};
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
 
     return Scaffold(
       appBar: AppBar(
@@ -254,14 +261,28 @@ class _FeedScreenState extends State<FeedScreen> {
           ),
         ],
       ),
-      body: _buildBody(context),
+      body: uid == null
+          ? _buildBody(context, const {'core'})
+          : StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+              stream: FirebaseFirestore.instance
+                  .collection('users')
+                  .doc(uid)
+                  .snapshots(),
+              builder: (context, snap) {
+                final userData = snap.data?.data();
+                final groups = _parseGroups(userData?['feedDisplayGroups']);
+                return _buildBody(context, groups);
+              },
+            ),
     );
   }
 
-  Widget _buildBody(BuildContext context) {
+  Widget _buildBody(BuildContext context, Set<String> displayGroups) {
     final l10n = AppLocalizations.of(context)!;
 
-    if (_isInitialLoading) return const Center(child: CircularProgressIndicator());
+    if (_isInitialLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
 
     if (_errorUserMessage != null && _items.isEmpty) {
       return Center(
@@ -332,10 +353,21 @@ class _FeedScreenState extends State<FeedScreen> {
                 : const SizedBox(height: 16);
           }
 
-          return _PublicCatchCard(
-            data: _items[index].data(),
-            resolvePhotoUrl: _resolvePhotoUrl,
-            resolvePosterNameFromUsers: _resolvePosterNameFromUsers,
+          final doc = _items[index];
+          final data = doc.data();
+          final catchId = doc.id;
+
+          final expanded = _expandedCatchId == catchId;
+
+          return _FeedCatchCard(
+            data: data,
+            expanded: expanded,
+            displayGroups: displayGroups,
+            onToggle: () {
+              HapticFeedback.selectionClick();
+              _toggleExpanded(catchId);
+            },
+            photoFuture: _photoFutureFor(data),
             formatDate: _formatDate,
           );
         },
@@ -344,17 +376,21 @@ class _FeedScreenState extends State<FeedScreen> {
   }
 }
 
-class _PublicCatchCard extends StatelessWidget {
-  const _PublicCatchCard({
+class _FeedCatchCard extends StatelessWidget {
+  const _FeedCatchCard({
     required this.data,
-    required this.resolvePhotoUrl,
-    required this.resolvePosterNameFromUsers,
+    required this.expanded,
+    required this.displayGroups,
+    required this.onToggle,
+    required this.photoFuture,
     required this.formatDate,
   });
 
   final Map<String, dynamic> data;
-  final Future<String?> Function(Map<String, dynamic>) resolvePhotoUrl;
-  final Future<String> Function(String uid) resolvePosterNameFromUsers;
+  final bool expanded;
+  final Set<String> displayGroups;
+  final VoidCallback onToggle;
+  final Future<String?> photoFuture;
   final String Function(dynamic) formatDate;
 
   String? _formatKg(dynamic v) {
@@ -371,11 +407,17 @@ class _PublicCatchCard extends StatelessWidget {
   }
 
   String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return '?';
-    final first = parts.first.characters.isNotEmpty ? parts.first.characters.first : '?';
+    final first =
+        parts.first.characters.isNotEmpty ? parts.first.characters.first : '?';
     if (parts.length == 1) return first.toUpperCase();
-    final second = parts[1].characters.isNotEmpty ? parts[1].characters.first : '';
+    final second =
+        parts[1].characters.isNotEmpty ? parts[1].characters.first : '';
     return (first + second).toUpperCase();
   }
 
@@ -383,124 +425,272 @@ class _PublicCatchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
+    final showCore = displayGroups.contains('core');
+    final showTackle = displayGroups.contains('tackle');
+    final showMeta = displayGroups.contains('meta');
+
+    final radius = BorderRadius.circular(12);
+
     final speciesRaw = data['species'];
     final species = (speciesRaw == null || speciesRaw.toString().trim().isEmpty)
         ? l10n.catchTitleFallback
-        : speciesRaw.toString();
+        : speciesRaw.toString().trim();
 
-    final location = data['location'] as String?;
     final weight = _formatKg(data['weightKg']);
     final length = _formatCm(data['lengthCm']);
 
-    final metaParts = <String>[];
-    if (weight != null) metaParts.add('$weight ${l10n.kgUnit}');
-    if (length != null) metaParts.add('$length ${l10n.cmUnit}');
-    if (location != null && location.trim().isNotEmpty) metaParts.add(location.trim());
+    final authorName = (data['authorName'] ?? '').toString().trim().isNotEmpty
+        ? data['authorName'].toString().trim()
+        : l10n.anonymousUser;
 
-    final uid = (data['uid'] ?? '').toString().trim();
+    final rig = (data['rig'] ?? '').toString().trim();
+    final groundbait = (data['groundbait'] ?? '').toString().trim();
+    final bait = (data['bait'] ?? '').toString().trim();
+    final location = (data['location'] ?? '').toString().trim();
 
-    // ✅ NEW: prefer denormalized authorName
-    final authorNameRaw = (data['authorName'] ?? '').toString().trim();
-    final hasAuthorName = authorNameRaw.isNotEmpty;
+    final date = formatDate(data['caughtAt']);
+
+    // ✅ "hasAnyDetails" means: expanding would reveal something visible (based on prefs)
+    final hasAnyDetails =
+        (showTackle && (rig.isNotEmpty || groundbait.isNotEmpty || bait.isNotEmpty)) ||
+        (showMeta && (date.isNotEmpty || location.isNotEmpty));
+
+    // ✅ Card is clickable only if there is something to reveal
+    final canExpand = hasAnyDetails;
+
+    // ✅ If the currently expanded card becomes non-expandable (prefs changed),
+    // the parent will still pass expanded=true for a moment. We guard below by
+    // rendering expanded content only when canExpand is true.
+
+    final elevation = (expanded && canExpand) ? 2.0 : 0.0;
+    final titleStyle = Theme.of(context).textTheme.titleMedium;
 
     return Padding(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
       child: Card(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (uid.isNotEmpty)
+        elevation: elevation,
+        shape: RoundedRectangleBorder(borderRadius: radius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: canExpand ? onToggle : null, // ✅ disables tap + ripple
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                child: hasAuthorName
-                    ? Row(
-                        children: [
-                          CircleAvatar(radius: 16, child: Text(_initials(authorNameRaw))),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              authorNameRaw,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                          ),
-                        ],
-                      )
-                    : FutureBuilder<String>(
-                        future: resolvePosterNameFromUsers(uid),
-                        builder: (context, snap) {
-                          final name = snap.data ?? l10n.anonymousUser;
-                          return Row(
-                            children: [
-                              CircleAvatar(radius: 16, child: Text(_initials(name))),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-              ),
-
-            FutureBuilder<String?>(
-              future: resolvePhotoUrl(data),
-              builder: (context, snap) {
-                if (snap.connectionState == ConnectionState.waiting) {
-                  return const AspectRatio(
-                    aspectRatio: 4 / 3,
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                final url = snap.data;
-                if (url == null) {
-                  return AspectRatio(
-                    aspectRatio: 4 / 3,
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.image_not_supported),
-                          const SizedBox(height: 6),
-                          Text(l10n.photoUnavailable),
-                        ],
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 16,
+                      child: Text(_initials(authorName)),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        authorName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
-                  );
-                }
-                return AspectRatio(
-                  aspectRatio: 4 / 3,
-                  child: Image.network(url, fit: BoxFit.cover),
-                );
-              },
-            ),
+                    const SizedBox(width: 8),
 
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(species, style: Theme.of(context).textTheme.titleMedium),
-                  if (metaParts.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(metaParts.join(' • '),
-                        style: Theme.of(context).textTheme.bodySmall),
+                    // ✅ Chevron only when expandable
+                    if (canExpand)
+                      Opacity(
+                        opacity: 0.65,
+                        child: Icon(
+                          expanded
+                              ? Icons.keyboard_arrow_up
+                              : Icons.keyboard_arrow_down,
+                          size: 22,
+                        ),
+                      ),
                   ],
-                  const SizedBox(height: 4),
-                  Text(formatDate(data['caughtAt']),
-                      style: Theme.of(context).textTheme.bodySmall),
-                ],
+                ),
               ),
-            ),
+
+              // Photo
+              FutureBuilder<String?>(
+                future: photoFuture,
+                builder: (context, snap) {
+                  if (snap.connectionState == ConnectionState.waiting) {
+                    return const AspectRatio(
+                      aspectRatio: 4 / 3,
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  final url = snap.data;
+                  if (url == null) {
+                    return AspectRatio(
+                      aspectRatio: 4 / 3,
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.image_not_supported),
+                            const SizedBox(height: 6),
+                            Text(l10n.photoUnavailable),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+                  return AspectRatio(
+                    aspectRatio: 4 / 3,
+                    child: Image.network(
+                      url,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                    ),
+                  );
+                },
+              ),
+
+              // Core (collapsed essentials) — respects prefs
+              if (showCore)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(species, style: titleStyle),
+                      const SizedBox(height: 6),
+                      if (weight != null || length != null)
+                        Row(
+                          children: [
+                            if (weight != null)
+                              Text('$weight ${l10n.kgUnit}', style: titleStyle),
+                            if (weight != null && length != null)
+                              Text(' • ', style: titleStyle),
+                            if (length != null)
+                              Text('$length ${l10n.cmUnit}', style: titleStyle),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+
+              // Expanded details — only if it can reveal something
+              AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: (expanded && canExpand)
+                    ? _ExpandedDetails(
+                        showTackle: showTackle,
+                        showMeta: showMeta,
+                        rig: rig,
+                        groundbait: groundbait,
+                        bait: bait,
+                        date: date,
+                        location: location,
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ExpandedDetails extends StatelessWidget {
+  const _ExpandedDetails({
+    required this.showTackle,
+    required this.showMeta,
+    required this.rig,
+    required this.groundbait,
+    required this.bait,
+    required this.date,
+    required this.location,
+  });
+
+  final bool showTackle;
+  final bool showMeta;
+
+  final String rig;
+  final String groundbait;
+  final String bait;
+  final String date;
+  final String location;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    final hasAnyRow =
+        (showTackle && (rig.isNotEmpty || groundbait.isNotEmpty || bait.isNotEmpty)) ||
+        (showMeta && (date.isNotEmpty || location.isNotEmpty));
+
+    if (!hasAnyRow) {
+      // Guard: should not happen because parent blocks expand,
+      // but keep it safe to avoid empty flash.
+      return const SizedBox.shrink();
+    }
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOut,
+      builder: (context, t, child) => Opacity(opacity: t, child: child),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Divider(height: 14),
+
+            if (showTackle && rig.isNotEmpty) ...[
+              _DetailRow(label: l10n.rigLabel, value: rig),
+              const SizedBox(height: 6),
+            ],
+            if (showTackle && groundbait.isNotEmpty) ...[
+              _DetailRow(label: l10n.groundbaitLabel, value: groundbait),
+              const SizedBox(height: 6),
+            ],
+            if (showTackle && bait.isNotEmpty) ...[
+              _DetailRow(label: l10n.baitLureLabel, value: bait),
+              const SizedBox(height: 6),
+            ],
+
+            if (showMeta && date.isNotEmpty) ...[
+              _DetailRow(label: l10n.caughtOn, value: date),
+              const SizedBox(height: 6),
+            ],
+            if (showMeta && location.isNotEmpty) ...[
+              _DetailRow(label: l10n.locationLabel, value: location),
+            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 110,
+          child: Text('$label:', style: theme.textTheme.bodySmall),
+        ),
+        Expanded(
+          child: Text(value, style: theme.textTheme.bodyMedium),
+        ),
+      ],
     );
   }
 }

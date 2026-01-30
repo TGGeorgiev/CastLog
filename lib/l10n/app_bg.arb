@@ -196,5 +196,118 @@
   "anonymousUser": "Анонимен рибар",
   "rigLabel": "Монтаж",
   "groundbaitLabel": "Захранка",
-  "baitLureLabel": "Стръв/примамка"
+  "baitLureLabel": "Стръв/примамка",
+
+  "commonOk": "ОК",
+  "commonCancel": "Отказ",
+  "commonSave": "Запази",
+  "commonConfirm": "Потвърди",
+  "commonSaved": "Запазено.",
+  "commonGenericError": "Нещо се обърка. Опитай отново.",
+
+  "settingsSectionAccount": "Акаунт",
+  "settingsSectionInfo": "Информация",
+
+  "settingsDefaultUserName": "Потребител",
+  "settingsDisplayNameNotSet": "Не е зададено (ще се показва име по подразбиране в Общността)",
+  "settingsDisplayNameTitle": "Име в Общността",
+  "settingsDisplayNameHint": "напр. Тачо",
+  "settingsDisplayNameHelper": "Това име се вижда от другите в Общността.",
+  "settingsDisplayNameTooShort": "Името трябва да е поне 2 символа.",
+  "settingsDisplayNameTooLong": "Името може да е до 30 символа.",
+  "settingsDisplayNameSaved": "Името е обновено.",
+
+  "settingsLogoutTitle": "Изход",
+  "settingsLogoutConfirm": "Сигурен ли си, че искаш да излезеш?",
+
+  "settingsAboutTitle": "За CastLog",
+  "settingsAboutBody": "CastLog ти помага да записваш улови и да споделяш избрани в Общността.\n\n• Добавяй улови със снимка и детайли\n• Споделяй/спирай споделяне по всяко време\n• Името ти в Общността се сменя от Настройки\n",
+
+  "settingsPrivacyTitle": "Поверителност",
+  "settingsPrivacySubtitle": "Какво означава „Споделен“?",
+  "settingsPrivacyBody": "Когато уловът е „Споделен“:\n\n• Появява се в екрана „Общност“.\n• Другите виждат снимката и полетата, които се показват в Общността.\n• Името ти в Общността се вижда публично.\n• Ако спреш споделянето, уловът изчезва от Общността.\n• Внимание с локация: може да разкрие любими места.\n",
+
+  "settingsFeedGroupCoreTitle": "Основни",
+  "settingsFeedGroupCoreSubtitle": "Вид, кг, см",
+  "settingsFeedGroupTackleTitle": "Такъм и стръв",
+  "settingsFeedGroupTackleSubtitle": "Монтаж, стръв/примамка, захранка",
+  "settingsFeedGroupMetaTitle": "Време и място",
+  "settingsFeedGroupMetaSubtitle": "Дата и локация (ако има)",
+
+  "settingsDeleteAccountMenu": "Изтрий акаунта",
+  "settingsDeleteAccountMenuHint": "Изтрива акаунта + всички улови/снимки",
+  "settingsDeleteAccountTitle": "Изтриване на акаунт",
+  "settingsDeleteAccountBody": "Това ще изтрие завинаги акаунта ти и всички твои улови (включително снимки). Не може да се върне.",
+  "settingsDeleteAccountConfirmWord": "ИЗТРИЙ",
+  "settingsDeleteAccountTypeToConfirm": "За потвърждение напиши: {word}",
+  "settingsDeleteAccountAction": "Изтрий",
+  "settingsDeleteAccountNotConfirmed": "Изтриването е отказано/непотвърдено.",
+
+  "settingsReauthPasswordTitle": "Потвърди с парола",
+  "settingsReauthPasswordLabel": "Парола",
+  "settingsReauthFailed": "Неуспешно потвърждение. {message}",
+
+  "settingsDeleteRequiresRecentLogin": "Нужно е да се впишеш отново и да опиташ пак.",
+  "settingsDeleteFailed": "Неуспешно изтриване. {message}",
+  "settingsCommunityVisibilityTitle": "Показване в Общността",
+
+  "commonOk": "ОК",
+  "commonCancel": "Отказ",
+  "commonSave": "Запази",
+  "commonConfirm": "Потвърди",
+  "commonApply": "Приложи",
+  "commonSaved": "Запазено.",
+  "commonGenericError": "Нещо се обърка. Опитай отново.",
+
+  "settingsSectionAccount": "Акаунт",
+  "settingsSectionInfo": "Информация",
+  "settingsCommunityVisibilityTitle": "Показване в Общността",
+
+  "settingsDefaultUserName": "Потребител",
+
+  "settingsDisplayNameNotSet": "Не е зададено (ще се показва име по подразбиране в Общността)",
+  "settingsDisplayNameTitle": "Име в Общността",
+  "settingsDisplayNameHint": "напр. Георги",
+  "settingsDisplayNameHelper": "Това име се вижда от другите в Общността.",
+  "settingsDisplayNameTooShort": "Името трябва да е поне 2 символа.",
+  "settingsDisplayNameTooLong": "Името може да е до 30 символа.",
+  "settingsDisplayNameSaved": "Името е обновено.",
+
+  "settingsLogoutTitle": "Изход",
+  "settingsLogoutConfirm": "Сигурен ли си, че искаш да излезеш?",
+
+  "settingsLanguageTitle": "Език",
+  "settingsLanguageEnglish": "English",
+  "settingsLanguageBulgarian": "Български",
+
+  "settingsAboutTitle": "За CastLog",
+  "settingsAboutBody": "CastLog ти помага да записваш улови и да споделяш избрани в Общността.\n\n• Добавяй улови със снимка и детайли\n• Споделяй/спирай споделяне по всяко време\n• Името ти в Общността се сменя от Настройки\n",
+
+  "settingsPrivacyTitle": "Поверителност",
+  "settingsPrivacySubtitle": "Какво означава „Споделен“?",
+  "settingsPrivacyBody": "Когато уловът е „Споделен“:\n\n• Появява се в екрана „Общност“.\n• Другите виждат снимката и полетата, които се показват в Общността.\n• Името ти в Общността се вижда публично.\n• Ако спреш споделянето, уловът изчезва от Общността.\n• Внимание с локация: може да разкрие любими места.\n",
+
+  "settingsFeedGroupCoreTitle": "Основни",
+  "settingsFeedGroupCoreSubtitle": "Вид, кг, см",
+  "settingsFeedGroupTackleTitle": "Такъм и стръв",
+  "settingsFeedGroupTackleSubtitle": "Монтаж, стръв/примамка, захранка",
+  "settingsFeedGroupMetaTitle": "Време и място",
+  "settingsFeedGroupMetaSubtitle": "Дата и локация (ако има)",
+
+  "settingsDeleteAccountMenu": "Изтрий акаунта",
+  "settingsDeleteAccountMenuHint": "Изтрива акаунта + всички улови/снимки",
+  "settingsDeleteAccountTitle": "Изтриване на акаунт",
+  "settingsDeleteAccountBody": "Това ще изтрие завинаги акаунта ти и всички твои улови (включително снимки). Не може да се върне.",
+  "settingsDeleteAccountConfirmWord": "ИЗТРИЙ",
+  "settingsDeleteAccountTypeToConfirm": "За потвърждение напиши: {word}",
+  "settingsDeleteAccountAction": "Изтрий",
+  "settingsDeleteAccountNotConfirmed": "Изтриването е отказано/непотвърдено.",
+
+  "settingsReauthPasswordTitle": "Потвърди с парола",
+  "settingsReauthPasswordLabel": "Парола",
+  "settingsReauthFailed": "Неуспешно потвърждение. {message}",
+
+  "settingsDeleteRequiresRecentLogin": "Нужно е да се впишеш отново и да опиташ пак.",
+  "settingsDeleteFailed": "Неуспешно изтриване. {message}"
+
 }

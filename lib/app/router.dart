@@ -71,16 +71,20 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       const SettingsScreen(),
     ];
 
+    final bool showFab = _index == 1; // ✅ only on "My Catches"
+
     return Scaffold(
       body: IndexedStack(
         index: _index,
         children: screens,
       ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: l10n.addCatchTooltip,
-        onPressed: () => _openAddCatchFlow(context),
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: showFab
+          ? FloatingActionButton(
+              tooltip: l10n.addCatchTooltip,
+              onPressed: () => _openAddCatchFlow(context),
+              child: const Icon(Icons.add),
+            )
+          : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),

@@ -1,59 +1,746 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 
 import 'package:fishlog_app/l10n_gen/app_localizations.dart';
+import 'package:fishlog_app/app/locale_controller.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
-  Future<void> _logout(BuildContext context) async {
-    // 1️⃣ Firebase sign out
-    await FirebaseAuth.instance.signOut();
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
 
-    // 2️⃣ Google sign out (important for account switching)
+class _SettingsScreenState extends State<SettingsScreen> {
+  bool _busy = false;
+
+  FirebaseAuth get _auth => FirebaseAuth.instance;
+  FirebaseFirestore get _db => FirebaseFirestore.instance;
+  FirebaseStorage get _storage => FirebaseStorage.instance;
+
+  void _setBusy(bool v) {
+    if (!mounted) return;
+    setState(() => _busy = v);
+  }
+
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  bool _isPasswordUser(User user) =>
+      user.providerData.any((p) => p.providerId == 'password');
+
+  bool _isGoogleUser(User user) =>
+      user.providerData.any((p) => p.providerId == 'google.com');
+
+  DocumentReference<Map<String, dynamic>> _userDocRef(String uid) {
+    return _db.collection('users').doc(uid);
+  }
+
+  Future<Map<String, dynamic>?> _loadUserDoc(String uid) async {
+    final snap = await _userDocRef(uid).get();
+    return snap.data();
+  }
+
+  Future<bool?> _confirmDialog({
+    required String title,
+    required String message,
+    required String confirmText,
+    required String cancelText,
+    bool destructive = false,
+  }) async {
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(cancelText),
+            ),
+            FilledButton(
+              style: destructive
+                  ? FilledButton.styleFrom(backgroundColor: Colors.red)
+                  : null,
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(confirmText),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _logout() async {
+    final l10n = AppLocalizations.of(context)!;
+
+    final confirmed = await _confirmDialog(
+      title: l10n.settingsLogoutTitle,
+      message: l10n.settingsLogoutConfirm,
+      confirmText: l10n.logout,
+      cancelText: l10n.commonCancel,
+      destructive: true,
+    );
+    if (confirmed != true) return;
+
+    _setBusy(true);
     try {
-      await GoogleSignIn().signOut();
+      await _auth.signOut();
+      try {
+        await GoogleSignIn().signOut();
+      } catch (_) {
+        // ignore
+      }
     } catch (_) {
-      // Safe to ignore on platforms where GoogleSignIn is not active
+      _snack(l10n.commonGenericError);
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  Future<void> _editDisplayName(User user) async {
+    final l10n = AppLocalizations.of(context)!;
+
+    final uid = user.uid;
+    final userDoc = await _loadUserDoc(uid);
+    final current = (userDoc?['displayName'] as String?)?.trim() ?? '';
+
+    final controller = TextEditingController(text: current);
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: Text(l10n.settingsDisplayNameTitle),
+          content: TextField(
+            controller: controller,
+            textInputAction: TextInputAction.done,
+            maxLength: 30,
+            decoration: InputDecoration(
+              hintText: l10n.settingsDisplayNameHint,
+              helperText: l10n.settingsDisplayNameHelper,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l10n.commonCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+              child: Text(l10n.commonSave),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (result == null) return;
+
+    final name = result.trim();
+    if (name.length < 2) {
+      _snack(l10n.settingsDisplayNameTooShort);
+      return;
+    }
+    if (name.length > 30) {
+      _snack(l10n.settingsDisplayNameTooLong);
+      return;
     }
 
-    // 3️⃣ Navigation is handled automatically by authStateChanges()
+    _setBusy(true);
+    try {
+      await _userDocRef(uid).set(
+        {
+          'displayName': name,
+          'uid': uid,
+          'email': user.email,
+          'photoURL': user.photoURL,
+          'lastLogin': FieldValue.serverTimestamp(),
+          'providerIds': user.providerData.map((p) => p.providerId).toList(),
+        },
+        SetOptions(merge: true),
+      );
+
+      // Keep compatibility with current Feed behavior:
+      // Update catches.authorName so it reflects immediately without refactoring Feed.
+      final q =
+          await _db.collection('catches').where('uid', isEqualTo: uid).get();
+      if (q.docs.isNotEmpty) {
+        final batch = _db.batch();
+        for (final d in q.docs) {
+          batch.update(d.reference, {'authorName': name});
+        }
+        await batch.commit();
+      }
+
+      _snack(l10n.settingsDisplayNameSaved);
+      if (!mounted) return;
+      setState(() {});
+    } catch (_) {
+      _snack(l10n.commonGenericError);
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  // ✅ Allow empty selection: feedDisplayGroups can be [].
+  // If missing (null), default to {'core'} for backward compatibility.
+  Future<Set<String>> _getFeedGroups(User user) async {
+    final doc = await _loadUserDoc(user.uid);
+    final raw = doc?['feedDisplayGroups'];
+
+    if (raw is List) {
+      final set = raw.whereType<String>().toSet();
+      return set.intersection({'core', 'tackle', 'meta'});
+    }
+
+    return {'core'};
+  }
+
+  Future<void> _setFeedGroups(User user, Set<String> groups) async {
+    final l10n = AppLocalizations.of(context)!;
+
+    final safe = groups.intersection({'core', 'tackle', 'meta'});
+
+    _setBusy(true);
+    try {
+      await _userDocRef(user.uid).set(
+        {'feedDisplayGroups': safe.toList()}, // ✅ can be empty
+        SetOptions(merge: true),
+      );
+      _snack(l10n.commonSaved);
+      if (!mounted) return;
+      setState(() {});
+    } catch (_) {
+      _snack(l10n.commonGenericError);
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  Future<void> _showAbout() async {
+    final l10n = AppLocalizations.of(context)!;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: Text(l10n.settingsAboutTitle),
+          content: SingleChildScrollView(child: Text(l10n.settingsAboutBody)),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l10n.commonOk),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _showPrivacy() async {
+    final l10n = AppLocalizations.of(context)!;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: Text(l10n.settingsPrivacyTitle),
+          content: SingleChildScrollView(child: Text(l10n.settingsPrivacyBody)),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l10n.commonOk),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<String?> _promptPassword() async {
+    final l10n = AppLocalizations.of(context)!;
+    final controller = TextEditingController();
+
+    return showDialog<String?>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: Text(l10n.settingsReauthPasswordTitle),
+          content: TextField(
+            controller: controller,
+            obscureText: true,
+            decoration: InputDecoration(
+              labelText: l10n.settingsReauthPasswordLabel,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l10n.commonCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, controller.text),
+              child: Text(l10n.commonConfirm),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<bool> _reauthenticate(User user) async {
+    final l10n = AppLocalizations.of(context)!;
+
+    try {
+      if (_isPasswordUser(user)) {
+        final pwd = await _promptPassword();
+        if (pwd == null) return false;
+
+        final email = user.email;
+        if (email == null || email.isEmpty) {
+          _snack(l10n.commonGenericError);
+          return false;
+        }
+
+        final cred = EmailAuthProvider.credential(email: email, password: pwd);
+        await user.reauthenticateWithCredential(cred);
+        return true;
+      }
+
+      if (_isGoogleUser(user)) {
+        final g = GoogleSignIn();
+        final acct = await g.signIn();
+        if (acct == null) return false;
+
+        final auth = await acct.authentication;
+        final cred = GoogleAuthProvider.credential(
+          idToken: auth.idToken,
+          accessToken: auth.accessToken,
+        );
+
+        await user.reauthenticateWithCredential(cred);
+        return true;
+      }
+
+      return true;
+    } on FirebaseAuthException catch (e) {
+      _snack(l10n.settingsReauthFailed(e.message ?? ''));
+      return false;
+    } catch (_) {
+      _snack(l10n.commonGenericError);
+      return false;
+    }
+  }
+
+  Future<bool> _confirmDeleteByTyping() async {
+    final l10n = AppLocalizations.of(context)!;
+    final controller = TextEditingController();
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: Text(l10n.settingsDeleteAccountTitle),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.settingsDeleteAccountBody),
+              const SizedBox(height: 12),
+              Text(
+                l10n.settingsDeleteAccountTypeToConfirm(
+                  l10n.settingsDeleteAccountConfirmWord,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: controller,
+                decoration: InputDecoration(
+                  hintText: l10n.settingsDeleteAccountConfirmWord,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l10n.commonCancel),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () {
+                final typed = controller.text.trim().toUpperCase();
+                final requiredWord =
+                    l10n.settingsDeleteAccountConfirmWord.trim().toUpperCase();
+                Navigator.pop(ctx, typed == requiredWord);
+              },
+              child: Text(l10n.settingsDeleteAccountAction),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (ok != true) {
+      _snack(l10n.settingsDeleteAccountNotConfirmed);
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _deleteAccountAndData() async {
+    final l10n = AppLocalizations.of(context)!;
+    final user = _auth.currentUser;
+    if (user == null) return;
+
+    final confirmed = await _confirmDeleteByTyping();
+    if (!confirmed) return;
+
+    _setBusy(true);
+    try {
+      final reauthOk = await _reauthenticate(user);
+      if (!reauthOk) {
+        _setBusy(false);
+        return;
+      }
+
+      final catchesSnap =
+          await _db.collection('catches').where('uid', isEqualTo: user.uid).get();
+
+      for (final doc in catchesSnap.docs) {
+        final data = doc.data();
+        final photoPath = data['photoPath'] as String?;
+        if (photoPath != null && photoPath.trim().isNotEmpty) {
+          try {
+            await _storage.ref(photoPath).delete();
+          } catch (_) {}
+        }
+      }
+
+      Future<void> commitBatch(
+        List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+      ) async {
+        final batch = _db.batch();
+        for (final d in docs) {
+          batch.delete(d.reference);
+        }
+        await batch.commit();
+      }
+
+      const chunkSize = 400;
+      final docs = catchesSnap.docs;
+      for (var i = 0; i < docs.length; i += chunkSize) {
+        final chunk = docs.sublist(
+          i,
+          (i + chunkSize) > docs.length ? docs.length : (i + chunkSize),
+        );
+        await commitBatch(chunk);
+      }
+
+      try {
+        await _userDocRef(user.uid).delete();
+      } catch (_) {}
+
+      await user.delete();
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        _snack(l10n.settingsDeleteRequiresRecentLogin);
+      } else {
+        _snack(l10n.settingsDeleteFailed(e.message ?? ''));
+      }
+    } catch (_) {
+      _snack(l10n.commonGenericError);
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  Future<void> _changeLanguage() async {
+    final l10n = AppLocalizations.of(context)!;
+    final controller = LocaleControllerScope.of(context);
+
+    final currentCode = (controller.locale?.languageCode ??
+        Localizations.localeOf(context).languageCode);
+
+    String selected = (currentCode == 'bg') ? 'bg' : 'en';
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setStateDialog) {
+            return AlertDialog(
+              title: Text(l10n.settingsLanguageTitle),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RadioListTile<String>(
+                    value: 'en',
+                    groupValue: selected,
+                    title: Text(l10n.settingsLanguageEnglish),
+                    onChanged: (v) => setStateDialog(() => selected = v!),
+                  ),
+                  RadioListTile<String>(
+                    value: 'bg',
+                    groupValue: selected,
+                    title: Text(l10n.settingsLanguageBulgarian),
+                    onChanged: (v) => setStateDialog(() => selected = v!),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(l10n.commonCancel),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, selected),
+                  child: Text(l10n.commonApply),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (result == null) return;
+
+    await controller.setLocale(Locale(result));
+    _snack(l10n.commonSaved);
+  }
+
+  String _languageLabel(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final code = LocaleControllerScope.of(context).locale?.languageCode ??
+        Localizations.localeOf(context).languageCode;
+    return (code == 'bg')
+        ? l10n.settingsLanguageBulgarian
+        : l10n.settingsLanguageEnglish;
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final user = FirebaseAuth.instance.currentUser;
+    final user = _auth.currentUser;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.settingsTitle),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (user != null) ...[
-              Text(
-                l10n.signedInAs,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 4),
-              Text(user.email ?? user.uid),
-              const SizedBox(height: 24),
-            ],
-            FilledButton.icon(
-              onPressed: () => _logout(context),
-              icon: const Icon(Icons.logout),
-              label: Text(l10n.logout),
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.red,
+      body: Stack(
+        children: [
+          if (user == null)
+            Center(child: Text(l10n.commonGenericError))
+          else
+            FutureBuilder<Map<String, dynamic>?>(
+              future: _loadUserDoc(user.uid),
+              builder: (context, snap) {
+                final userDoc = snap.data;
+                final displayName = (userDoc?['displayName'] as String?)?.trim();
+                final email = user.email ?? user.uid;
+
+                return ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 22,
+                              backgroundImage:
+                                  (user.photoURL != null && user.photoURL!.isNotEmpty)
+                                      ? NetworkImage(user.photoURL!)
+                                      : null,
+                              child: (user.photoURL == null || user.photoURL!.isEmpty)
+                                  ? const Icon(Icons.person)
+                                  : null,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    (displayName?.isNotEmpty == true)
+                                        ? displayName!
+                                        : (user.displayName ??
+                                            l10n.settingsDefaultUserName),
+                                    style: Theme.of(context).textTheme.titleMedium,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    email,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    Text(
+                      l10n.settingsSectionAccount,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 8),
+
+                    Card(
+                      child: Column(
+                        children: [
+                          ListTile(
+                            leading: const Icon(Icons.edit),
+                            title: Text(l10n.settingsDisplayNameTitle),
+                            subtitle: Text(
+                              (displayName?.isNotEmpty == true)
+                                  ? displayName!
+                                  : l10n.settingsDisplayNameNotSet,
+                            ),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: _busy ? null : () => _editDisplayName(user),
+                          ),
+                          const Divider(height: 0),
+                          ListTile(
+                            leading: const Icon(Icons.delete_forever),
+                            title: Text(l10n.settingsDeleteAccountMenu),
+                            subtitle: Text(l10n.settingsDeleteAccountMenuHint),
+                            onTap: _busy ? null : _deleteAccountAndData,
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    Text(
+                      l10n.settingsCommunityVisibilityTitle,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 8),
+
+                    FutureBuilder<Set<String>>(
+                      future: _getFeedGroups(user),
+                      builder: (context, groupSnap) {
+                        final groups = groupSnap.data ?? {'core'};
+
+                        bool isChecked(String key) => groups.contains(key);
+
+                        Future<void> toggle(String key, bool next) async {
+                          final updated = {...groups};
+                          if (next) {
+                            updated.add(key);
+                          } else {
+                            updated.remove(key);
+                          }
+                          await _setFeedGroups(user, updated);
+                        }
+
+                        return Card(
+                          child: Column(
+                            children: [
+                              CheckboxListTile(
+                                value: isChecked('core'),
+                                onChanged:
+                                    _busy ? null : (v) => toggle('core', v ?? false),
+                                title: Text(l10n.settingsFeedGroupCoreTitle),
+                                subtitle: Text(l10n.settingsFeedGroupCoreSubtitle),
+                              ),
+                              const Divider(height: 0),
+                              CheckboxListTile(
+                                value: isChecked('tackle'),
+                                onChanged: _busy
+                                    ? null
+                                    : (v) => toggle('tackle', v ?? false),
+                                title: Text(l10n.settingsFeedGroupTackleTitle),
+                                subtitle: Text(l10n.settingsFeedGroupTackleSubtitle),
+                              ),
+                              const Divider(height: 0),
+                              CheckboxListTile(
+                                value: isChecked('meta'),
+                                onChanged:
+                                    _busy ? null : (v) => toggle('meta', v ?? false),
+                                title: Text(l10n.settingsFeedGroupMetaTitle),
+                                subtitle: Text(l10n.settingsFeedGroupMetaSubtitle),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    Text(
+                      l10n.settingsSectionInfo,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 8),
+
+                    Card(
+                      child: Column(
+                        children: [
+                          ListTile(
+                            leading: const Icon(Icons.language),
+                            title: Text(l10n.settingsLanguageTitle),
+                            subtitle: Text(_languageLabel(context)),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: _busy ? null : _changeLanguage,
+                          ),
+                          const Divider(height: 0),
+                          ListTile(
+                            leading: const Icon(Icons.info_outline),
+                            title: Text(l10n.settingsAboutTitle),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: _busy ? null : _showAbout,
+                          ),
+                          const Divider(height: 0),
+                          ListTile(
+                            leading: const Icon(Icons.privacy_tip_outlined),
+                            title: Text(l10n.settingsPrivacyTitle),
+                            subtitle: Text(l10n.settingsPrivacySubtitle),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: _busy ? null : _showPrivacy,
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    FilledButton.icon(
+                      onPressed: _busy ? null : _logout,
+                      icon: const Icon(Icons.logout),
+                      label: Text(l10n.logout),
+                    ),
+                  ],
+                );
+              },
+            ),
+
+          if (_busy)
+            Positioned.fill(
+              child: Container(
+                color: Colors.black.withOpacity(0.08),
+                child: const Center(child: CircularProgressIndicator()),
               ),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }

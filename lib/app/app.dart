@@ -7,17 +7,15 @@ import 'package:fishlog_app/l10n_gen/app_localizations.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/verify_email_screen.dart';
 import 'router.dart';
+import 'locale_controller.dart';
 
 class App extends StatelessWidget {
-  const App({
-    super.key,
-    this.locale,
-  });
-
-  final Locale? locale;
+  const App({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final controller = LocaleControllerScope.of(context);
+
     return MaterialApp(
       debugShowCheckedModeBanner: false,
 
@@ -28,7 +26,7 @@ class App extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      locale: locale ?? const Locale('bg'),
+      locale: controller.locale, // ✅ null = follow device language
 
       home: StreamBuilder<User?>(
         // ✅ IMPORTANT: reacts to emailVerified changes after user.reload()

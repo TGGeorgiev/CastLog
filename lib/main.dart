@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import 'app/app.dart';
+import 'app/locale_controller.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -10,6 +11,12 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  // Force Bulgarian for the whole app.
-  runApp(const App(locale: Locale('bg')));
+  final localeController = await LocaleController.load();
+
+  runApp(
+    LocaleControllerScope(
+      controller: localeController,
+      child: const App(),
+    ),
+  );
 }

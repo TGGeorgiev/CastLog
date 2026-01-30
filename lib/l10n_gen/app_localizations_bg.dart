@@ -469,4 +469,160 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get baitLureLabel => 'Стръв/примамка';
+
+  @override
+  String get commonOk => 'ОК';
+
+  @override
+  String get commonCancel => 'Отказ';
+
+  @override
+  String get commonSave => 'Запази';
+
+  @override
+  String get commonConfirm => 'Потвърди';
+
+  @override
+  String get commonSaved => 'Запазено.';
+
+  @override
+  String get commonGenericError => 'Нещо се обърка. Опитай отново.';
+
+  @override
+  String get settingsSectionAccount => 'Акаунт';
+
+  @override
+  String get settingsSectionInfo => 'Информация';
+
+  @override
+  String get settingsDefaultUserName => 'Потребител';
+
+  @override
+  String get settingsDisplayNameNotSet =>
+      'Не е зададено (ще се показва име по подразбиране в Общността)';
+
+  @override
+  String get settingsDisplayNameTitle => 'Име в Общността';
+
+  @override
+  String get settingsDisplayNameHint => 'напр. Георги';
+
+  @override
+  String get settingsDisplayNameHelper =>
+      'Това име се вижда от другите в Общността.';
+
+  @override
+  String get settingsDisplayNameTooShort => 'Името трябва да е поне 2 символа.';
+
+  @override
+  String get settingsDisplayNameTooLong => 'Името може да е до 30 символа.';
+
+  @override
+  String get settingsDisplayNameSaved => 'Името е обновено.';
+
+  @override
+  String get settingsLogoutTitle => 'Изход';
+
+  @override
+  String get settingsLogoutConfirm => 'Сигурен ли си, че искаш да излезеш?';
+
+  @override
+  String get settingsAboutTitle => 'За CastLog';
+
+  @override
+  String get settingsAboutBody =>
+      'CastLog ти помага да записваш улови и да споделяш избрани в Общността.\n\n• Добавяй улови със снимка и детайли\n• Споделяй/спирай споделяне по всяко време\n• Името ти в Общността се сменя от Настройки\n';
+
+  @override
+  String get settingsPrivacyTitle => 'Поверителност';
+
+  @override
+  String get settingsPrivacySubtitle => 'Какво означава „Споделен“?';
+
+  @override
+  String get settingsPrivacyBody =>
+      'Когато уловът е „Споделен“:\n\n• Появява се в екрана „Общност“.\n• Другите виждат снимката и полетата, които се показват в Общността.\n• Името ти в Общността се вижда публично.\n• Ако спреш споделянето, уловът изчезва от Общността.\n• Внимание с локация: може да разкрие любими места.\n';
+
+  @override
+  String get settingsFeedGroupCoreTitle => 'Основни';
+
+  @override
+  String get settingsFeedGroupCoreSubtitle => 'Вид, кг, см';
+
+  @override
+  String get settingsFeedGroupTackleTitle => 'Такъм и стръв';
+
+  @override
+  String get settingsFeedGroupTackleSubtitle =>
+      'Монтаж, стръв/примамка, захранка';
+
+  @override
+  String get settingsFeedGroupMetaTitle => 'Време и място';
+
+  @override
+  String get settingsFeedGroupMetaSubtitle => 'Дата и локация (ако има)';
+
+  @override
+  String get settingsDeleteAccountMenu => 'Изтрий акаунта';
+
+  @override
+  String get settingsDeleteAccountMenuHint =>
+      'Изтрива акаунта + всички улови/снимки';
+
+  @override
+  String get settingsDeleteAccountTitle => 'Изтриване на акаунт';
+
+  @override
+  String get settingsDeleteAccountBody =>
+      'Това ще изтрие завинаги акаунта ти и всички твои улови (включително снимки). Не може да се върне.';
+
+  @override
+  String get settingsDeleteAccountConfirmWord => 'ИЗТРИЙ';
+
+  @override
+  String settingsDeleteAccountTypeToConfirm(Object word) {
+    return 'За потвърждение напиши: $word';
+  }
+
+  @override
+  String get settingsDeleteAccountAction => 'Изтрий';
+
+  @override
+  String get settingsDeleteAccountNotConfirmed =>
+      'Изтриването е отказано/непотвърдено.';
+
+  @override
+  String get settingsReauthPasswordTitle => 'Потвърди с парола';
+
+  @override
+  String get settingsReauthPasswordLabel => 'Парола';
+
+  @override
+  String settingsReauthFailed(Object message) {
+    return 'Неуспешно потвърждение. $message';
+  }
+
+  @override
+  String get settingsDeleteRequiresRecentLogin =>
+      'Нужно е да се впишеш отново и да опиташ пак.';
+
+  @override
+  String settingsDeleteFailed(Object message) {
+    return 'Неуспешно изтриване. $message';
+  }
+
+  @override
+  String get settingsCommunityVisibilityTitle => 'Показване в Общността';
+
+  @override
+  String get commonApply => 'Приложи';
+
+  @override
+  String get settingsLanguageTitle => 'Език';
+
+  @override
+  String get settingsLanguageEnglish => 'English';
+
+  @override
+  String get settingsLanguageBulgarian => 'Български';
 }
