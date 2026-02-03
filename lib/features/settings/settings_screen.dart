@@ -43,8 +43,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return _db.collection('users').doc(uid);
   }
 
+  DocumentReference<Map<String, dynamic>> _publicProfileRef(String uid) {
+    return _db.collection('publicProfiles').doc(uid);
+  }
+
   Future<Map<String, dynamic>?> _loadUserDoc(String uid) async {
-    final snap = await _userDocRef(uid).get();
+    final snap = await _userDocRef(uid)
+        .get(const GetOptions(source: Source.serverAndCache));
     return snap.data();
   }
 
@@ -143,9 +148,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
 
-    if (result == null) return;
-
-    final name = result.trim();
+    final name = (result ?? '').trim();
+    if (name.isEmpty) return;
     if (name.length < 2) {
       _snack(l10n.settingsDisplayNameTooShort);
       return;
@@ -157,11 +161,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     _setBusy(true);
     try {
+      // ✅ 1) Firestore private user doc is our app source-of-truth
       await _userDocRef(uid).set(
         {
           'displayName': name,
           'uid': uid,
-          'email': user.email,
+          // ✅ privacy: do NOT store email
           'photoURL': user.photoURL,
           'lastLogin': FieldValue.serverTimestamp(),
           'providerIds': user.providerData.map((p) => p.providerId).toList(),
@@ -169,10 +174,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         SetOptions(merge: true),
       );
 
-      // Keep compatibility with current Feed behavior:
-      // Update catches.authorName so it reflects immediately without refactoring Feed.
-      final q =
-          await _db.collection('catches').where('uid', isEqualTo: uid).get();
+      // ✅ 1b) PUBLIC minimal profile for Feed
+      await _publicProfileRef(uid).set(
+        {'displayName': name},
+        SetOptions(merge: true),
+      );
+
+      // ✅ 2) Sync FirebaseAuth profile too (fixes "relogin reverts name")
+      await user.updateDisplayName(name);
+      await user.reload();
+
+      // ✅ 3) Keep current Feed behavior immediate: update catches.authorName
+      final q = await _db.collection('catches').where('uid', isEqualTo: uid).get();
       if (q.docs.isNotEmpty) {
         final batch = _db.batch();
         for (final d in q.docs) {
@@ -212,10 +225,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     _setBusy(true);
     try {
+      // 1) Save preference on user doc
       await _userDocRef(user.uid).set(
-        {'feedDisplayGroups': safe.toList()}, // ✅ can be empty
+        {'feedDisplayGroups': safe.toList()},
         SetOptions(merge: true),
       );
+
+      // 2) Immediate UX: apply to ALL of user's PUBLIC catches so Feed updates instantly.
+      final q = await _db
+          .collection('catches')
+          .where('uid', isEqualTo: user.uid)
+          .where('isPublic', isEqualTo: true)
+          .get();
+
+      if (q.docs.isNotEmpty) {
+        Future<void> commitChunk(
+          List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+        ) async {
+          final batch = _db.batch();
+          for (final d in docs) {
+            batch.update(d.reference, {'visibilityGroups': safe.toList()});
+          }
+          await batch.commit();
+        }
+
+        const chunkSize = 400;
+        final docs = q.docs;
+        for (var i = 0; i < docs.length; i += chunkSize) {
+          final chunk = docs.sublist(
+            i,
+            (i + chunkSize) > docs.length ? docs.length : (i + chunkSize),
+          );
+          await commitChunk(chunk);
+        }
+      }
+
       _snack(l10n.commonSaved);
       if (!mounted) return;
       setState(() {});
@@ -449,6 +493,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       try {
         await _userDocRef(user.uid).delete();
       } catch (_) {}
+      try {
+        await _publicProfileRef(user.uid).delete();
+      } catch (_) {}
 
       await user.delete();
     } on FirebaseAuthException catch (e) {
@@ -473,7 +520,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     String selected = (currentCode == 'bg') ? 'bg' : 'en';
 
-    final result = await showDialog<String>(
+    final result = await showDialog<String?>(
       context: context,
       builder: (ctx) {
         return StatefulBuilder(
@@ -547,7 +594,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               builder: (context, snap) {
                 final userDoc = snap.data;
                 final displayName = (userDoc?['displayName'] as String?)?.trim();
-                final email = user.email ?? user.uid;
 
                 return ListView(
                   padding: const EdgeInsets.all(16),
@@ -559,33 +605,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           children: [
                             CircleAvatar(
                               radius: 22,
-                              backgroundImage:
-                                  (user.photoURL != null && user.photoURL!.isNotEmpty)
-                                      ? NetworkImage(user.photoURL!)
-                                      : null,
-                              child: (user.photoURL == null || user.photoURL!.isEmpty)
+                              backgroundImage: (user.photoURL != null &&
+                                      user.photoURL!.isNotEmpty)
+                                  ? NetworkImage(user.photoURL!)
+                                  : null,
+                              child: (user.photoURL == null ||
+                                      user.photoURL!.isEmpty)
                                   ? const Icon(Icons.person)
                                   : null,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    (displayName?.isNotEmpty == true)
-                                        ? displayName!
-                                        : (user.displayName ??
-                                            l10n.settingsDefaultUserName),
-                                    style: Theme.of(context).textTheme.titleMedium,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    email,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
+                              child: Text(
+                                (displayName?.isNotEmpty == true)
+                                    ? displayName!
+                                    : (user.displayName ??
+                                        l10n.settingsDefaultUserName),
+                                style: Theme.of(context).textTheme.titleMedium,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],

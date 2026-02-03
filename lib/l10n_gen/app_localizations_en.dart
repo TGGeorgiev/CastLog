@@ -458,9 +458,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get checkingVerification => 'Checking verification…';
 
   @override
-  String get anonymousUser => 'Anonymous angler';
-
-  @override
   String get rigLabel => 'Rig';
 
   @override
@@ -625,4 +622,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsLanguageBulgarian => 'Bulgarian';
+
+  @override
+  String get defaultDisplayNamePrefix => 'Angler';
+
+  @override
+  String get defaultDisplayNamePrefixEn => 'Angler';
+
+  @override
+  String get defaultDisplayNamePrefixBg => 'Рибар';
 }

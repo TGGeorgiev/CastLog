@@ -40,6 +40,9 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
   // ✅ Cache the Future itself so FutureBuilder doesn't restart on rebuild
   final Map<String, Future<String?>> _photoFutureCache = {};
 
+  // ✅ Cache author name futures (per uid) to avoid flashing + repeated reads
+  final Map<String, Future<String>> _authorNameFutureCache = {};
+
   Timer? _loadMoreDebounce;
 
   // ✅ Accordion: only one expanded at a time
@@ -90,8 +93,8 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
       _hasMore = true;
       _expandedCatchId = null;
 
-      // keep memory sane
       _photoFutureCache.clear();
+      _authorNameFutureCache.clear();
     });
 
     try {
@@ -123,6 +126,7 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
       _expandedCatchId = null;
 
       _photoFutureCache.clear();
+      _authorNameFutureCache.clear();
     });
 
     try {
@@ -219,6 +223,35 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
     return _photoFutureCache.putIfAbsent(key, () => _resolvePhotoUrl(data));
   }
 
+  // ✅ Public displayName source-of-truth: publicProfiles/{uid}.displayName
+  Future<String> _authorNameFutureFor(Map<String, dynamic> data) {
+    final l10n = AppLocalizations.of(context)!;
+
+    // If catch already has authorName, use it (backwards compatible)
+    final direct = (data['authorName'] ?? '').toString().trim();
+    if (direct.isNotEmpty) return Future.value(direct);
+
+    final uid = (data['uid'] ?? '').toString().trim();
+    if (uid.isEmpty) return Future.value(l10n.defaultDisplayNamePrefix);
+
+    return _authorNameFutureCache.putIfAbsent(uid, () async {
+      try {
+        final snap = await _firestore.collection('publicProfiles').doc(uid).get();
+        final name = (snap.data()?['displayName'] ?? '').toString().trim();
+        if (name.isNotEmpty) return name;
+
+        // Fallback for current user auth cache (rare)
+        final current = FirebaseAuth.instance.currentUser;
+        if (current != null && current.uid == uid) {
+          final authName = (current.displayName ?? '').toString().trim();
+          if (authName.isNotEmpty) return authName;
+        }
+      } catch (_) {}
+
+      return l10n.defaultDisplayNamePrefix;
+    });
+  }
+
   String _formatDate(dynamic ts) {
     if (ts is Timestamp) {
       final d = ts.toDate();
@@ -233,22 +266,22 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
     });
   }
 
-  // ✅ IMPORTANT: allow empty list (all unchecked)
-  Set<String> _parseGroups(dynamic raw) {
+  // ✅ Per-catch visibility groups (what OTHERS see), stored on the catch doc.
+  // Allow empty list (all unchecked).
+  // Missing field => default core for backward compatibility.
+  Set<String> _parseVisibilityGroups(dynamic raw) {
     if (raw is List) {
       return raw
           .whereType<String>()
           .toSet()
           .intersection({'core', 'tackle', 'meta'});
     }
-    // Missing field => default core
     return {'core'};
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final uid = FirebaseAuth.instance.currentUser?.uid;
 
     return Scaffold(
       appBar: AppBar(
@@ -261,23 +294,11 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
           ),
         ],
       ),
-      body: uid == null
-          ? _buildBody(context, const {'core'})
-          : StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-              stream: FirebaseFirestore.instance
-                  .collection('users')
-                  .doc(uid)
-                  .snapshots(),
-              builder: (context, snap) {
-                final userData = snap.data?.data();
-                final groups = _parseGroups(userData?['feedDisplayGroups']);
-                return _buildBody(context, groups);
-              },
-            ),
+      body: _buildBody(context),
     );
   }
 
-  Widget _buildBody(BuildContext context, Set<String> displayGroups) {
+  Widget _buildBody(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
     if (_isInitialLoading) {
@@ -359,15 +380,18 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
 
           final expanded = _expandedCatchId == catchId;
 
+          final groups = _parseVisibilityGroups(data['visibilityGroups']);
+
           return _FeedCatchCard(
             data: data,
             expanded: expanded,
-            displayGroups: displayGroups,
+            visibilityGroups: groups,
             onToggle: () {
               HapticFeedback.selectionClick();
               _toggleExpanded(catchId);
             },
             photoFuture: _photoFutureFor(data),
+            authorNameFuture: _authorNameFutureFor(data),
             formatDate: _formatDate,
           );
         },
@@ -380,17 +404,19 @@ class _FeedCatchCard extends StatelessWidget {
   const _FeedCatchCard({
     required this.data,
     required this.expanded,
-    required this.displayGroups,
+    required this.visibilityGroups,
     required this.onToggle,
     required this.photoFuture,
+    required this.authorNameFuture,
     required this.formatDate,
   });
 
   final Map<String, dynamic> data;
   final bool expanded;
-  final Set<String> displayGroups;
+  final Set<String> visibilityGroups;
   final VoidCallback onToggle;
   final Future<String?> photoFuture;
+  final Future<String> authorNameFuture;
   final String Function(dynamic) formatDate;
 
   String? _formatKg(dynamic v) {
@@ -425,9 +451,9 @@ class _FeedCatchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
-    final showCore = displayGroups.contains('core');
-    final showTackle = displayGroups.contains('tackle');
-    final showMeta = displayGroups.contains('meta');
+    final showCore = visibilityGroups.contains('core');
+    final showTackle = visibilityGroups.contains('tackle');
+    final showMeta = visibilityGroups.contains('meta');
 
     final radius = BorderRadius.circular(12);
 
@@ -439,10 +465,6 @@ class _FeedCatchCard extends StatelessWidget {
     final weight = _formatKg(data['weightKg']);
     final length = _formatCm(data['lengthCm']);
 
-    final authorName = (data['authorName'] ?? '').toString().trim().isNotEmpty
-        ? data['authorName'].toString().trim()
-        : l10n.anonymousUser;
-
     final rig = (data['rig'] ?? '').toString().trim();
     final groundbait = (data['groundbait'] ?? '').toString().trim();
     final bait = (data['bait'] ?? '').toString().trim();
@@ -450,17 +472,11 @@ class _FeedCatchCard extends StatelessWidget {
 
     final date = formatDate(data['caughtAt']);
 
-    // ✅ "hasAnyDetails" means: expanding would reveal something visible (based on prefs)
-    final hasAnyDetails =
-        (showTackle && (rig.isNotEmpty || groundbait.isNotEmpty || bait.isNotEmpty)) ||
+    final hasAnyDetails = (showTackle &&
+            (rig.isNotEmpty || groundbait.isNotEmpty || bait.isNotEmpty)) ||
         (showMeta && (date.isNotEmpty || location.isNotEmpty));
 
-    // ✅ Card is clickable only if there is something to reveal
     final canExpand = hasAnyDetails;
-
-    // ✅ If the currently expanded card becomes non-expandable (prefs changed),
-    // the parent will still pass expanded=true for a moment. We guard below by
-    // rendering expanded content only when canExpand is true.
 
     final elevation = (expanded && canExpand) ? 2.0 : 0.0;
     final titleStyle = Theme.of(context).textTheme.titleMedium;
@@ -472,46 +488,52 @@ class _FeedCatchCard extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: radius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: canExpand ? onToggle : null, // ✅ disables tap + ripple
+          onTap: canExpand ? onToggle : null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 16,
-                      child: Text(_initials(authorName)),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        authorName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
+                child: FutureBuilder<String>(
+                  future: authorNameFuture,
+                  builder: (context, snap) {
+                    final authorName =
+                        (snap.data ?? '').toString().trim().isNotEmpty
+                            ? snap.data!.toString().trim()
+                            : l10n.defaultDisplayNamePrefix;
 
-                    // ✅ Chevron only when expandable
-                    if (canExpand)
-                      Opacity(
-                        opacity: 0.65,
-                        child: Icon(
-                          expanded
-                              ? Icons.keyboard_arrow_up
-                              : Icons.keyboard_arrow_down,
-                          size: 22,
+                    return Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 16,
+                          child: Text(_initials(authorName)),
                         ),
-                      ),
-                  ],
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            authorName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        if (canExpand)
+                          Opacity(
+                            opacity: 0.65,
+                            child: Icon(
+                              expanded
+                                  ? Icons.keyboard_arrow_up
+                                  : Icons.keyboard_arrow_down,
+                              size: 22,
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ),
 
-              // Photo
               FutureBuilder<String?>(
                 future: photoFuture,
                 builder: (context, snap) {
@@ -548,7 +570,6 @@ class _FeedCatchCard extends StatelessWidget {
                 },
               ),
 
-              // Core (collapsed essentials) — respects prefs
               if (showCore)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
@@ -572,7 +593,6 @@ class _FeedCatchCard extends StatelessWidget {
                   ),
                 ),
 
-              // Expanded details — only if it can reveal something
               AnimatedSize(
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
@@ -621,13 +641,11 @@ class _ExpandedDetails extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
-    final hasAnyRow =
-        (showTackle && (rig.isNotEmpty || groundbait.isNotEmpty || bait.isNotEmpty)) ||
+    final hasAnyRow = (showTackle &&
+            (rig.isNotEmpty || groundbait.isNotEmpty || bait.isNotEmpty)) ||
         (showMeta && (date.isNotEmpty || location.isNotEmpty));
 
     if (!hasAnyRow) {
-      // Guard: should not happen because parent blocks expand,
-      // but keep it safe to avoid empty flash.
       return const SizedBox.shrink();
     }
 

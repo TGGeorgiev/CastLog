@@ -184,8 +184,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     final l10n = AppLocalizations.of(context)!;
 
     final hasLocal = _localImagePath != null && _localImagePath!.isNotEmpty;
-    final hasRemote =
-        _existingPhotoUrl != null && _existingPhotoUrl!.isNotEmpty;
+    final hasRemote = _existingPhotoUrl != null && _existingPhotoUrl!.isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -234,6 +233,51 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     );
   }
 
+  String _stable4DigitsFromUid(String uid) {
+    const int fnvOffset = 0x811C9DC5;
+    const int fnvPrime = 0x01000193;
+
+    int hash = fnvOffset;
+    for (final c in uid.codeUnits) {
+      hash ^= c;
+      hash = (hash * fnvPrime) & 0xFFFFFFFF;
+    }
+
+    final n = hash % 10000;
+    return n.toString().padLeft(4, '0');
+  }
+
+  String _fallbackDisplayName({
+    required AppLocalizations l10n,
+    required String uid,
+  }) {
+    final digits = _stable4DigitsFromUid(uid);
+    return '${l10n.defaultDisplayNamePrefix} #$digits';
+  }
+
+  /// ✅ Fetch current visibility group prefs for THIS user.
+  /// Missing field => default ['core'] (backward compatible).
+  /// Can be empty => user shares nothing besides photo/author.
+  Future<List<String>> _fetchVisibilityGroups(String uid) async {
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get(const GetOptions(source: Source.serverAndCache));
+
+      final raw = snap.data()?['feedDisplayGroups'];
+      if (raw is List) {
+        return raw
+            .whereType<String>()
+            .toSet()
+            .intersection({'core', 'tackle', 'meta'})
+            .toList();
+      }
+    } catch (_) {}
+
+    return const ['core'];
+  }
+
   /// ✅ For new docs: NEVER return FieldValue.delete(). Just omit fields.
   Map<String, dynamic> _authorDataForCreate({
     required bool makePublic,
@@ -243,8 +287,9 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     if (!makePublic) return const <String, dynamic>{};
 
     final displayName = (user.displayName ?? '').trim();
-    final authorName =
-        displayName.isNotEmpty ? displayName : l10n.anonymousUser;
+    final authorName = displayName.isNotEmpty
+        ? displayName
+        : _fallbackDisplayName(l10n: l10n, uid: user.uid);
 
     final photoUrl = (user.photoURL ?? '').trim();
 
@@ -268,8 +313,9 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     }
 
     final displayName = (user.displayName ?? '').trim();
-    final authorName =
-        displayName.isNotEmpty ? displayName : l10n.anonymousUser;
+    final authorName = displayName.isNotEmpty
+        ? displayName
+        : _fallbackDisplayName(l10n: l10n, uid: user.uid);
 
     final photoUrl = (user.photoURL ?? '').trim();
 
@@ -295,8 +341,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       return;
     }
 
-    if (!widget.isEdit &&
-        (_localImagePath == null || _localImagePath!.isEmpty)) {
+    if (!widget.isEdit && (_localImagePath == null || _localImagePath!.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l10n.pleaseAddPhoto)),
       );
@@ -314,6 +359,11 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) throw Exception(l10n.notSignedIn);
 
+      // ✅ Critical fix: set visibilityGroups at share time,
+      // so Feed knows it can expand immediately.
+      final List<String>? visibilityGroups =
+          makePublic ? await _fetchVisibilityGroups(user.uid) : null;
+
       final species = _speciesCtrl.text.trim();
       final location = _locationCtrl.text.trim();
       final weightKg = _parseKg(_weightCtrl.text);
@@ -329,7 +379,6 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       if (widget.isEdit) {
         final catchId = widget.catchRef!.id;
 
-        // ✅ Await the main update (never swallow it)
         await widget.catchRef!.update({
           'species': species.isEmpty ? null : species,
           'weightKg': weightKg,
@@ -340,6 +389,8 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
           'location': location.isEmpty ? null : location,
           'caughtAt': caughtAt,
           'isPublic': makePublic,
+          if (makePublic) 'visibilityGroups': visibilityGroups,
+          if (!makePublic) 'visibilityGroups': FieldValue.delete(),
           ..._authorPatchForUpdate(makePublic: makePublic, l10n: l10n, user: user),
           'updatedAt': FieldValue.serverTimestamp(),
         });
@@ -347,8 +398,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
         if (chosenPath != null && chosenPath.isNotEmpty) {
           _setStatus(l10n.savingPhotoOffline);
 
-          final persisted =
-              await UploadQueueService.instance.persistImageToAppDir(
+          final persisted = await UploadQueueService.instance.persistImageToAppDir(
             catchId: catchId,
             sourcePath: chosenPath,
           );
@@ -384,7 +434,6 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
         final docRef = FirebaseFirestore.instance.collection('catches').doc();
         final catchId = docRef.id;
 
-        // ✅ Await the main set (writes to cache even offline)
         await docRef.set({
           'uid': user.uid,
           'species': species.isEmpty ? null : species,
@@ -398,6 +447,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
           'isPublic': makePublic,
+          if (makePublic) 'visibilityGroups': visibilityGroups,
           ..._authorDataForCreate(makePublic: makePublic, l10n: l10n, user: user),
           'hasPhoto': false,
           'photoPath': null,
@@ -407,8 +457,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
 
         _setStatus(l10n.savingPhotoOffline);
 
-        final persisted =
-            await UploadQueueService.instance.persistImageToAppDir(
+        final persisted = await UploadQueueService.instance.persistImageToAppDir(
           catchId: catchId,
           sourcePath: chosenPath!,
         );
@@ -498,8 +547,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     textInputAction: TextInputAction.next,
                     onFieldSubmitted: (_) =>
                         FocusScope.of(context).requestFocus(_lengthFocus),
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
                       labelText: l10n.weightLabel,
                       hintText: l10n.optional,
@@ -535,8 +583,8 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     controller: _rigCtrl,
                     focusNode: _rigFocus,
                     textInputAction: TextInputAction.next,
-                    onFieldSubmitted: (_) => FocusScope.of(context)
-                        .requestFocus(_groundbaitFocus),
+                    onFieldSubmitted: (_) =>
+                        FocusScope.of(context).requestFocus(_groundbaitFocus),
                     decoration: InputDecoration(
                       labelText: l10n.rigLabel,
                       hintText: l10n.optional,
@@ -597,8 +645,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     children: [
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed:
-                              _saving ? null : () => _save(makePublic: false),
+                          onPressed: _saving ? null : () => _save(makePublic: false),
                           icon: const Icon(Icons.save_outlined),
                           label: Text(saveText),
                         ),
@@ -606,8 +653,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: FilledButton.icon(
-                          onPressed:
-                              _saving ? null : () => _save(makePublic: true),
+                          onPressed: _saving ? null : () => _save(makePublic: true),
                           icon: const Icon(Icons.public),
                           label: Text(l10n.saveAndShare),
                         ),

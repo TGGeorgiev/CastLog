@@ -193,7 +193,6 @@
   "verificationEmailTooSoon": "Вече изпратихме имейл. Моля, изчакай малко и опитай отново.",
   "sendingEmail": "Изпращаме имейл…",
   "checkingVerification": "Проверяваме потвърждението…",
-  "anonymousUser": "Анонимен рибар",
   "rigLabel": "Монтаж",
   "groundbaitLabel": "Захранка",
   "baitLureLabel": "Стръв/примамка",
@@ -308,6 +307,9 @@
   "settingsReauthFailed": "Неуспешно потвърждение. {message}",
 
   "settingsDeleteRequiresRecentLogin": "Нужно е да се впишеш отново и да опиташ пак.",
-  "settingsDeleteFailed": "Неуспешно изтриване. {message}"
+  "settingsDeleteFailed": "Неуспешно изтриване. {message}",
+  "defaultDisplayNamePrefix": "Рибар",
+  "defaultDisplayNamePrefixEn": "Angler",
+  "defaultDisplayNamePrefixBg": "Рибар"
 
 }

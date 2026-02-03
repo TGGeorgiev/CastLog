@@ -932,12 +932,6 @@ abstract class AppLocalizations {
   /// **'Checking verification…'**
   String get checkingVerification;
 
-  /// No description provided for @anonymousUser.
-  ///
-  /// In en, this message translates to:
-  /// **'Anonymous angler'**
-  String get anonymousUser;
-
   /// No description provided for @rigLabel.
   ///
   /// In en, this message translates to:
@@ -1237,6 +1231,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Bulgarian'**
   String get settingsLanguageBulgarian;
+
+  /// No description provided for @defaultDisplayNamePrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Angler'**
+  String get defaultDisplayNamePrefix;
+
+  /// No description provided for @defaultDisplayNamePrefixEn.
+  ///
+  /// In en, this message translates to:
+  /// **'Angler'**
+  String get defaultDisplayNamePrefixEn;
+
+  /// No description provided for @defaultDisplayNamePrefixBg.
+  ///
+  /// In en, this message translates to:
+  /// **'Рибар'**
+  String get defaultDisplayNamePrefixBg;
 }
 
 class _AppLocalizationsDelegate

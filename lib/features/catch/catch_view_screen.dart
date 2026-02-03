@@ -191,7 +191,7 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.of(ctx).pop(null), // discard
+                onPressed: () => Navigator.of(ctx).pop(null),
                 child: Text(l10n.cancel),
               ),
             ],
@@ -263,7 +263,7 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.of(ctx).pop(null), // discard
+                onPressed: () => Navigator.of(ctx).pop(null),
                 child: Text(l10n.cancel),
               ),
             ],
@@ -347,7 +347,7 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(null), // discard
+                    onPressed: () => Navigator.of(ctx).pop(null),
                     child: Text(l10n.cancel),
                   ),
                 ),
@@ -458,6 +458,25 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
     }
   }
 
+  Future<List<String>> _fetchVisibilityGroups(String uid) async {
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get(const GetOptions(source: Source.serverAndCache));
+
+      final raw = snap.data()?['feedDisplayGroups'];
+      if (raw is List) {
+        return raw
+            .whereType<String>()
+            .toSet()
+            .intersection({'core', 'tackle', 'meta'})
+            .toList();
+      }
+    } catch (_) {}
+    return const ['core'];
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -503,7 +522,6 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
         final weight = data['weightKg'];
         final length = data['lengthCm'];
 
-        // ✅ NEW fields
         final rig = data['rig']?.toString().trim();
         final groundbait = data['groundbait']?.toString().trim();
         final bait = data['bait']?.toString().trim();
@@ -553,21 +571,31 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                         final displayName = (user?.displayName ?? '').trim();
                         final authorName = displayName.isNotEmpty
                             ? displayName
-                            : l10n.anonymousUser;
+                            : l10n.defaultDisplayNamePrefix;
                         final authorPhotoUrl = (user?.photoURL ?? '').trim();
 
                         final patch = <String, dynamic>{'isPublic': !isPublic};
 
                         if (!isPublic) {
+                          // going public -> set author fields + visibilityGroups now
                           patch['authorName'] = authorName;
                           if (authorPhotoUrl.isNotEmpty) {
                             patch['authorPhotoUrl'] = authorPhotoUrl;
                           } else {
                             patch['authorPhotoUrl'] = FieldValue.delete();
                           }
+
+                          if (user != null) {
+                            final groups = await _fetchVisibilityGroups(user.uid);
+                            patch['visibilityGroups'] = groups; // can be empty
+                          } else {
+                            patch['visibilityGroups'] = const ['core'];
+                          }
                         } else {
+                          // going private -> remove public-only fields
                           patch['authorName'] = FieldValue.delete();
                           patch['authorPhotoUrl'] = FieldValue.delete();
+                          patch['visibilityGroups'] = FieldValue.delete();
                         }
 
                         await _updateField(data: data, patch: patch);
@@ -647,7 +675,6 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
 
                 const SizedBox(height: 16),
 
-                // 2 big stats first: weight, length
                 Row(
                   children: [
                     Expanded(
@@ -711,7 +738,6 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                 const Divider(height: 1),
                 const SizedBox(height: 12),
 
-                // 1) Species
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(l10n.speciesLabel),
@@ -727,7 +753,6 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                   },
                 ),
 
-                // 4) Rig
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(l10n.rigLabel),
@@ -745,7 +770,6 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                   },
                 ),
 
-                // 5) Groundbait
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(l10n.groundbaitLabel),
@@ -765,7 +789,6 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                   },
                 ),
 
-                // 6) Bait/Lure
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(l10n.baitLureLabel),
@@ -783,7 +806,6 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                   },
                 ),
 
-                // Location stays (not in your requested order list, but still useful)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(l10n.locationLabel),

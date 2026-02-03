@@ -193,7 +193,7 @@
   "verificationEmailTooSoon": "A verification email was already sent. Please wait a bit and try again.",
   "sendingEmail": "Sending email…",
   "checkingVerification": "Checking verification…",
-  "anonymousUser": "Anonymous angler","rigLabel": "Rig",
+  "rigLabel": "Rig",
   "groundbaitLabel": "Groundbait",
   "baitLureLabel": "Bait/Lure",
   "commonOk": "OK",
@@ -305,6 +305,9 @@
   "settingsReauthFailed": "Confirmation failed. {message}",
 
   "settingsDeleteRequiresRecentLogin": "Please sign in again and try deleting your account.",
-  "settingsDeleteFailed": "Delete failed. {message}"
+  "settingsDeleteFailed": "Delete failed. {message}",
 
+  "defaultDisplayNamePrefix": "Angler",
+  "defaultDisplayNamePrefixEn": "Angler",
+  "defaultDisplayNamePrefixBg": "Рибар"
 }
