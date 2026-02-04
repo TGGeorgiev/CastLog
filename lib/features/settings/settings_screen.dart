@@ -7,6 +7,16 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:fishlog_app/l10n_gen/app_localizations.dart';
 import 'package:fishlog_app/app/locale_controller.dart';
 
+class _SettingsData {
+  const _SettingsData({
+    required this.userDoc,
+    required this.feedGroups,
+  });
+
+  final Map<String, dynamic>? userDoc;
+  final Set<String> feedGroups;
+}
+
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -16,6 +26,8 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _busy = false;
+
+  Future<_SettingsData>? _settingsFuture;
 
   FirebaseAuth get _auth => FirebaseAuth.instance;
   FirebaseFirestore get _db => FirebaseFirestore.instance;
@@ -31,6 +43,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );
+  }
+
+  void _reloadSettings(User user) {
+    if (!mounted) return;
+    setState(() {
+      _settingsFuture = _loadSettingsData(user);
+    });
   }
 
   bool _isPasswordUser(User user) =>
@@ -51,6 +70,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final snap = await _userDocRef(uid)
         .get(const GetOptions(source: Source.serverAndCache));
     return snap.data();
+  }
+
+  Set<String> _feedGroupsFromDoc(Map<String, dynamic>? doc) {
+    final raw = doc?['feedDisplayGroups'];
+
+    if (raw is List) {
+      final set = raw.whereType<String>().toSet();
+      return set.intersection({'core', 'tackle', 'meta'});
+    }
+
+    // backward compatibility
+    return {'core'};
+  }
+
+  Future<_SettingsData> _loadSettingsData(User user) async {
+    final doc = await _loadUserDoc(user.uid);
+    return _SettingsData(
+      userDoc: doc,
+      feedGroups: _feedGroupsFromDoc(doc),
+    );
   }
 
   Future<bool?> _confirmDialog({
@@ -92,7 +131,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       message: l10n.settingsLogoutConfirm,
       confirmText: l10n.logout,
       cancelText: l10n.commonCancel,
-      destructive: true,
+      destructive: false,
     );
     if (confirmed != true) return;
 
@@ -185,7 +224,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await user.reload();
 
       // ✅ 3) Keep current Feed behavior immediate: update catches.authorName
-      final q = await _db.collection('catches').where('uid', isEqualTo: uid).get();
+      final q =
+          await _db.collection('catches').where('uid', isEqualTo: uid).get();
       if (q.docs.isNotEmpty) {
         final batch = _db.batch();
         for (final d in q.docs) {
@@ -195,8 +235,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
 
       _snack(l10n.settingsDisplayNameSaved);
-      if (!mounted) return;
-      setState(() {});
+      _reloadSettings(user);
     } catch (_) {
       _snack(l10n.commonGenericError);
     } finally {
@@ -208,14 +247,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // If missing (null), default to {'core'} for backward compatibility.
   Future<Set<String>> _getFeedGroups(User user) async {
     final doc = await _loadUserDoc(user.uid);
-    final raw = doc?['feedDisplayGroups'];
-
-    if (raw is List) {
-      final set = raw.whereType<String>().toSet();
-      return set.intersection({'core', 'tackle', 'meta'});
-    }
-
-    return {'core'};
+    return _feedGroupsFromDoc(doc);
   }
 
   Future<void> _setFeedGroups(User user, Set<String> groups) async {
@@ -261,8 +293,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
 
       _snack(l10n.commonSaved);
-      if (!mounted) return;
-      setState(() {});
     } catch (_) {
       _snack(l10n.commonGenericError);
     } finally {
@@ -298,7 +328,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (ctx) {
         return AlertDialog(
           title: Text(l10n.settingsPrivacyTitle),
-          content: SingleChildScrollView(child: Text(l10n.settingsPrivacyBody)),
+          content:
+              SingleChildScrollView(child: Text(l10n.settingsPrivacyBody)),
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(ctx),
@@ -589,15 +620,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (user == null)
             Center(child: Text(l10n.commonGenericError))
           else
-            FutureBuilder<Map<String, dynamic>?>(
-              future: _loadUserDoc(user.uid),
+            FutureBuilder<_SettingsData>(
+              future: _settingsFuture ??= _loadSettingsData(user),
               builder: (context, snap) {
-                final userDoc = snap.data;
+                if (snap.connectionState == ConnectionState.waiting &&
+                    !snap.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final data = snap.data;
+                final userDoc = data?.userDoc;
                 final displayName = (userDoc?['displayName'] as String?)?.trim();
+                final groups = data?.feedGroups ?? {'core'};
+
+                bool isChecked(String key) => groups.contains(key);
+
+                Future<void> toggle(String key, bool next) async {
+                  final updated = {...groups};
+                  if (next) {
+                    updated.add(key);
+                  } else {
+                    updated.remove(key);
+                  }
+                  await _setFeedGroups(user, updated);
+                  if (!mounted) return;
+                  _reloadSettings(user);
+                }
+
+                final dangerColor = Theme.of(context).colorScheme.error;
+
+                Widget sectionTitle(String text) => Padding(
+                      padding: const EdgeInsets.only(top: 16, bottom: 8),
+                      child: Text(
+                        text,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    );
 
                 return ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
+                    // Profile header
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
@@ -616,13 +679,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: Text(
-                                (displayName?.isNotEmpty == true)
-                                    ? displayName!
-                                    : (user.displayName ??
-                                        l10n.settingsDefaultUserName),
-                                style: Theme.of(context).textTheme.titleMedium,
-                                overflow: TextOverflow.ellipsis,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    (displayName?.isNotEmpty == true)
+                                        ? displayName!
+                                        : (user.displayName ??
+                                            l10n.settingsDefaultUserName),
+                                    style:
+                                        Theme.of(context).textTheme.titleMedium,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  if ((user.email ?? '').trim().isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      user.email!.trim(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                           ],
@@ -630,14 +717,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 16),
-
-                    Text(
-                      l10n.settingsSectionAccount,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 8),
-
+                    // ACCOUNT
+                    sectionTitle(l10n.settingsSectionAccount),
                     Card(
                       child: Column(
                         children: [
@@ -654,81 +735,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           const Divider(height: 0),
                           ListTile(
-                            leading: const Icon(Icons.delete_forever),
-                            title: Text(l10n.settingsDeleteAccountMenu),
-                            subtitle: Text(l10n.settingsDeleteAccountMenuHint),
-                            onTap: _busy ? null : _deleteAccountAndData,
+                            leading: const Icon(Icons.logout),
+                            title: Text(l10n.logout),
+                            onTap: _busy ? null : _logout,
                           ),
                         ],
                       ),
                     ),
 
-                    const SizedBox(height: 16),
-
-                    Text(
-                      l10n.settingsCommunityVisibilityTitle,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 8),
-
-                    FutureBuilder<Set<String>>(
-                      future: _getFeedGroups(user),
-                      builder: (context, groupSnap) {
-                        final groups = groupSnap.data ?? {'core'};
-
-                        bool isChecked(String key) => groups.contains(key);
-
-                        Future<void> toggle(String key, bool next) async {
-                          final updated = {...groups};
-                          if (next) {
-                            updated.add(key);
-                          } else {
-                            updated.remove(key);
-                          }
-                          await _setFeedGroups(user, updated);
-                        }
-
-                        return Card(
-                          child: Column(
-                            children: [
-                              CheckboxListTile(
-                                value: isChecked('core'),
-                                onChanged:
-                                    _busy ? null : (v) => toggle('core', v ?? false),
-                                title: Text(l10n.settingsFeedGroupCoreTitle),
-                                subtitle: Text(l10n.settingsFeedGroupCoreSubtitle),
-                              ),
-                              const Divider(height: 0),
-                              CheckboxListTile(
-                                value: isChecked('tackle'),
-                                onChanged: _busy
-                                    ? null
-                                    : (v) => toggle('tackle', v ?? false),
-                                title: Text(l10n.settingsFeedGroupTackleTitle),
-                                subtitle: Text(l10n.settingsFeedGroupTackleSubtitle),
-                              ),
-                              const Divider(height: 0),
-                              CheckboxListTile(
-                                value: isChecked('meta'),
-                                onChanged:
-                                    _busy ? null : (v) => toggle('meta', v ?? false),
-                                title: Text(l10n.settingsFeedGroupMetaTitle),
-                                subtitle: Text(l10n.settingsFeedGroupMetaSubtitle),
-                              ),
-                            ],
+                    // FEED & PRIVACY (keeps your existing logic/strings)
+                    sectionTitle(l10n.settingsCommunityVisibilityTitle),
+                    Card(
+                      child: Column(
+                        children: [
+                          CheckboxListTile(
+                            value: isChecked('core'),
+                            onChanged:
+                                _busy ? null : (v) => toggle('core', v ?? false),
+                            title: Text(l10n.settingsFeedGroupCoreTitle),
+                            subtitle: Text(l10n.settingsFeedGroupCoreSubtitle),
                           ),
-                        );
-                      },
+                          const Divider(height: 0),
+                          CheckboxListTile(
+                            value: isChecked('tackle'),
+                            onChanged: _busy
+                                ? null
+                                : (v) => toggle('tackle', v ?? false),
+                            title: Text(l10n.settingsFeedGroupTackleTitle),
+                            subtitle: Text(l10n.settingsFeedGroupTackleSubtitle),
+                          ),
+                          const Divider(height: 0),
+                          CheckboxListTile(
+                            value: isChecked('meta'),
+                            onChanged:
+                                _busy ? null : (v) => toggle('meta', v ?? false),
+                            title: Text(l10n.settingsFeedGroupMetaTitle),
+                            subtitle: Text(l10n.settingsFeedGroupMetaSubtitle),
+                          ),
+                        ],
+                      ),
                     ),
 
-                    const SizedBox(height: 16),
-
-                    Text(
-                      l10n.settingsSectionInfo,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 8),
-
+                    // INFO
+                    sectionTitle(l10n.settingsSectionInfo),
                     Card(
                       child: Column(
                         children: [
@@ -758,13 +807,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 20),
-
-                    FilledButton.icon(
-                      onPressed: _busy ? null : _logout,
-                      icon: const Icon(Icons.logout),
-                      label: Text(l10n.logout),
+                    // DANGER ZONE
+                    sectionTitle(l10n.settingsDeleteAccountMenu),
+                    Card(
+                      child: Column(
+                        children: [
+                          ListTile(
+                            leading:
+                                Icon(Icons.delete_forever, color: dangerColor),
+                            title: Text(
+                              l10n.settingsDeleteAccountMenu,
+                              style: TextStyle(color: dangerColor),
+                            ),
+                            subtitle: Text(l10n.settingsDeleteAccountMenuHint),
+                            onTap: _busy ? null : _deleteAccountAndData,
+                          ),
+                        ],
+                      ),
                     ),
+
+                    const SizedBox(height: 12),
                   ],
                 );
               },

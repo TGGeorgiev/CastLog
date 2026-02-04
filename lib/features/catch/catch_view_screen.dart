@@ -7,9 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:fishlog_app/l10n_gen/app_localizations.dart';
 import 'save_to_gallery_service.dart';
 
-import 'camera_capture_screen.dart';
-import 'upload_queue_service.dart';
-
 class CatchViewScreen extends StatefulWidget {
   const CatchViewScreen({
     super.key,
@@ -51,13 +48,10 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
         fit: BoxFit.cover,
         loadingBuilder: (context, child, progress) {
           if (progress == null) return child;
-          return const Center(
-            child: CircularProgressIndicator(strokeWidth: 2),
-          );
+          return const Center(child: CircularProgressIndicator(strokeWidth: 2));
         },
-        errorBuilder: (_, __, ___) => const Center(
-          child: Icon(Icons.broken_image, size: 40),
-        ),
+        errorBuilder: (_, __, ___) =>
+            const Center(child: Icon(Icons.broken_image, size: 40)),
       );
     }
 
@@ -71,22 +65,6 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
     final s = v.toString();
     if (s.endsWith('.0')) return s.substring(0, s.length - 2);
     return s;
-  }
-
-  Widget _bigStat({
-    required BuildContext context,
-    required String label,
-    required String value,
-  }) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: theme.textTheme.labelLarge),
-        const SizedBox(height: 4),
-        Text(value, style: theme.textTheme.headlineSmall),
-      ],
-    );
   }
 
   Future<void> _updateField({
@@ -213,7 +191,7 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
       }
       return initial;
     }
-    if (v < 0.01 || v > 200) {
+    if (v < 0.01 || v > 400) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.weightRangeError)),
@@ -285,7 +263,7 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
       }
       return initial;
     }
-    if (v < 1 || v > 500) {
+    if (v < 1 || v > 300) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.lengthRangeError)),
@@ -477,6 +455,69 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
     return const ['core'];
   }
 
+  // ---------- UI helpers (chips like MyCatches/Feed) ----------
+
+  Widget _chip({
+    required String text,
+    required VoidCallback? onTap,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+
+    final base = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: cs.surfaceVariant.withOpacity(0.7),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: cs.outlineVariant.withOpacity(0.6)),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.labelMedium,
+      ),
+    );
+
+    if (onTap == null) return base;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: _busy ? null : onTap,
+        child: base,
+      ),
+    );
+  }
+
+  Widget _sectionHeader(BuildContext context, String text) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 14, bottom: 8),
+      child: Text(
+        text,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+  }
+
+  Widget _editableRow({
+    required BuildContext context,
+    required String title,
+    required String valueOrPlaceholder,
+    required VoidCallback? onTap,
+  }) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(title),
+      subtitle: Text(valueOrPlaceholder),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: _busy ? null : onTap,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -526,9 +567,10 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
         final groundbait = data['groundbait']?.toString().trim();
         final bait = data['bait']?.toString().trim();
 
-        final location = (data['location'] == null)
-            ? null
-            : data['location'].toString().trim();
+        final locationRaw = data['location'];
+        final location =
+            (locationRaw == null) ? '' : locationRaw.toString().trim();
+
         final caughtAt = data['caughtAt'] as Timestamp?;
         final dateText = caughtAt == null
             ? null
@@ -536,6 +578,14 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
 
         final photoUrl = data['photoUrl'] as String?;
         final isPublic = data['isPublic'] == true;
+
+        final kgText = (weight is num)
+            ? '${_formatNum(weight)} ${l10n.kgUnit}'
+            : '— ${l10n.kgUnit}';
+        final cmText = (length is num)
+            ? '${_formatNum(length)} ${l10n.cmUnit}'
+            : '— ${l10n.cmUnit}';
+        final locText = location.isNotEmpty ? location : l10n.optional;
 
         return Scaffold(
           appBar: AppBar(
@@ -574,10 +624,14 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                             : l10n.defaultDisplayNamePrefix;
                         final authorPhotoUrl = (user?.photoURL ?? '').trim();
 
-                        final patch = <String, dynamic>{'isPublic': !isPublic};
+                        final patch = <String, dynamic>{
+                          'isPublic': !isPublic,
+                        };
 
                         if (!isPublic) {
-                          // going public -> set author fields + visibilityGroups now
+                          // ✅ becoming public => set sharedAt now
+                          patch['sharedAt'] = FieldValue.serverTimestamp();
+
                           patch['authorName'] = authorName;
                           if (authorPhotoUrl.isNotEmpty) {
                             patch['authorPhotoUrl'] = authorPhotoUrl;
@@ -586,13 +640,16 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                           }
 
                           if (user != null) {
-                            final groups = await _fetchVisibilityGroups(user.uid);
-                            patch['visibilityGroups'] = groups; // can be empty
+                            final groups =
+                                await _fetchVisibilityGroups(user.uid);
+                            patch['visibilityGroups'] = groups;
                           } else {
                             patch['visibilityGroups'] = const ['core'];
                           }
                         } else {
-                          // going private -> remove public-only fields
+                          // ✅ becoming private => remove sharedAt
+                          patch['sharedAt'] = FieldValue.delete();
+
                           patch['authorName'] = FieldValue.delete();
                           patch['authorPhotoUrl'] = FieldValue.delete();
                           patch['visibilityGroups'] = FieldValue.delete();
@@ -618,147 +675,83 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                   borderRadius: BorderRadius.circular(12),
                   child: AspectRatio(
                     aspectRatio: 16 / 10,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        _photoWidget(data: data, photoUrl: photoUrl),
-                        Positioned(
-                          left: 12,
-                          bottom: 12,
-                          child: FilledButton.tonalIcon(
-                            onPressed: () async {
-                              final newPath =
-                                  await Navigator.of(context).push<String>(
-                                MaterialPageRoute(
-                                  builder: (_) => const CameraCaptureScreen(),
-                                ),
-                              );
-                              if (newPath == null || newPath.isEmpty) return;
-
-                              setState(() => _busy = true);
-
-                              try {
-                                final persisted = await UploadQueueService
-                                    .instance
-                                    .persistImageToAppDir(
-                                  catchId: catchId,
-                                  sourcePath: newPath,
-                                );
-
-                                await UploadQueueService.instance.enqueue(
-                                  catchId: catchId,
-                                  localPath: persisted,
-                                );
-
-                                await widget.catchRef.update({
-                                  'localPhotoPath': persisted,
-                                  'uploadStatus': 'pending',
-                                  'photoUrl': null,
-                                  'photoPath': null,
-                                  'hasPhoto': false,
-                                  'updatedAt': FieldValue.serverTimestamp(),
-                                });
-
-                                UploadQueueService.instance.processQueue();
-                              } finally {
-                                if (mounted) setState(() => _busy = false);
-                              }
-                            },
-                            icon: const Icon(Icons.photo_camera),
-                            label: Text(l10n.retake),
-                          ),
-                        ),
-                      ],
-                    ),
+                    child: _photoWidget(data: data, photoUrl: photoUrl),
                   ),
                 ),
 
-                const SizedBox(height: 16),
+                _sectionHeader(context, l10n.settingsFeedGroupCoreTitle),
 
-                Row(
+                Text(
+                  species,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+
+                const SizedBox(height: 10),
+
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    Expanded(
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () async {
-                          final initial =
-                              (weight is num) ? weight.toDouble() : null;
-                          final v = await _editKgAutoSave(
-                            l10n: l10n,
-                            initial: initial,
-                          );
-                          if (v == initial) return;
-                          await _updateField(data: data, patch: {'weightKg': v});
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: _bigStat(
-                            context: context,
-                            label: l10n.weightLabel,
-                            value: (weight is num)
-                                ? '${_formatNum(weight)} ${l10n.kgUnit}'
-                                : '— ${l10n.kgUnit}',
-                          ),
-                        ),
-                      ),
+                    _chip(
+                      text: kgText,
+                      onTap: () async {
+                        final initial =
+                            (weight is num) ? weight.toDouble() : null;
+                        final v = await _editKgAutoSave(
+                          l10n: l10n,
+                          initial: initial,
+                        );
+                        if (v == initial) return;
+                        await _updateField(
+                          data: data,
+                          patch: {'weightKg': v},
+                        );
+                      },
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () async {
-                          final initial =
-                              (length is num) ? length.toInt() : null;
-                          final v = await _editCmAutoSave(
-                            l10n: l10n,
-                            initial: initial,
-                          );
-                          if (v == initial) return;
-                          await _updateField(
-                            data: data,
-                            patch: {'lengthCm': v},
-                          );
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: _bigStat(
-                            context: context,
-                            label: l10n.lengthLabel,
-                            value: (length is num)
-                                ? '${_formatNum(length)} ${l10n.cmUnit}'
-                                : '— ${l10n.cmUnit}',
-                          ),
-                        ),
-                      ),
+                    _chip(
+                      text: cmText,
+                      onTap: () async {
+                        final initial = (length is num) ? length.toInt() : null;
+                        final v = await _editCmAutoSave(
+                          l10n: l10n,
+                          initial: initial,
+                        );
+                        if (v == initial) return;
+                        await _updateField(
+                          data: data,
+                          patch: {'lengthCm': v},
+                        );
+                      },
+                    ),
+                    _chip(
+                      text: locText,
+                      onTap: () async {
+                        final v = await _editTextBottomSheetAutoSave(
+                          l10n: l10n,
+                          title: l10n.locationLabel,
+                          initial: location.isEmpty ? null : location,
+                        );
+                        if ((v ?? '') == (location.isEmpty ? '' : location)) {
+                          return;
+                        }
+                        await _updateField(
+                          data: data,
+                          patch: {'location': v},
+                        );
+                      },
                     ),
                   ],
                 ),
 
-                const SizedBox(height: 16),
-                const Divider(height: 1),
-                const SizedBox(height: 12),
+                const Divider(height: 28),
 
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.speciesLabel),
-                  subtitle: Text(species),
-                  onTap: () async {
-                    final v = await _editTextBottomSheetAutoSave(
-                      l10n: l10n,
-                      title: l10n.speciesLabel,
-                      initial: data['species']?.toString(),
-                    );
-                    if (v == data['species']) return;
-                    await _updateField(data: data, patch: {'species': v});
-                  },
-                ),
+                _sectionHeader(context, l10n.settingsFeedGroupTackleTitle),
 
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.rigLabel),
-                  subtitle: Text(
-                    (rig == null || rig.isEmpty) ? l10n.optional : rig,
-                  ),
+                _editableRow(
+                  context: context,
+                  title: l10n.rigLabel,
+                  valueOrPlaceholder:
+                      (rig == null || rig.isEmpty) ? l10n.optional : rig,
                   onTap: () async {
                     final v = await _editTextBottomSheetAutoSave(
                       l10n: l10n,
@@ -769,15 +762,12 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                     await _updateField(data: data, patch: {'rig': v});
                   },
                 ),
-
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.groundbaitLabel),
-                  subtitle: Text(
-                    (groundbait == null || groundbait.isEmpty)
-                        ? l10n.optional
-                        : groundbait,
-                  ),
+                _editableRow(
+                  context: context,
+                  title: l10n.groundbaitLabel,
+                  valueOrPlaceholder: (groundbait == null || groundbait.isEmpty)
+                      ? l10n.optional
+                      : groundbait,
                   onTap: () async {
                     final v = await _editTextBottomSheetAutoSave(
                       l10n: l10n,
@@ -788,13 +778,11 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                     await _updateField(data: data, patch: {'groundbait': v});
                   },
                 ),
-
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.baitLureLabel),
-                  subtitle: Text(
-                    (bait == null || bait.isEmpty) ? l10n.optional : bait,
-                  ),
+                _editableRow(
+                  context: context,
+                  title: l10n.baitLureLabel,
+                  valueOrPlaceholder:
+                      (bait == null || bait.isEmpty) ? l10n.optional : bait,
                   onTap: () async {
                     final v = await _editTextBottomSheetAutoSave(
                       l10n: l10n,
@@ -806,31 +794,31 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
                   },
                 ),
 
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.locationLabel),
-                  subtitle: Text(
-                    location == null || location.isEmpty
-                        ? l10n.optional
-                        : location,
-                  ),
-                  onTap: () async {
-                    final v = await _editTextBottomSheetAutoSave(
-                      l10n: l10n,
-                      title: l10n.locationLabel,
-                      initial: location,
-                    );
-                    if (v == location) return;
-                    await _updateField(data: data, patch: {'location': v});
-                  },
-                ),
+                const Divider(height: 28),
+
+                _sectionHeader(context, l10n.settingsFeedGroupMetaTitle),
 
                 if (dateText != null)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.caughtOn),
-                    subtitle: Text(dateText),
-                    enabled: false,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 110,
+                          child: Text(
+                            '${l10n.caughtOn}:',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            dateText,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
               ],
             ),

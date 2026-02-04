@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 
 import 'package:fishlog_app/l10n_gen/app_localizations.dart';
 
-import 'camera_capture_screen.dart';
 import 'upload_queue_service.dart';
 
 class AddCatchScreen extends StatefulWidget {
@@ -54,6 +53,9 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   String? _localImagePath;
   String? _existingPhotoUrl;
 
+  // ✅ Track initial isPublic so we can set/delete sharedAt ONLY on transitions.
+  late bool _initialIsPublic;
+
   @override
   void initState() {
     super.initState();
@@ -94,6 +96,8 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       final now = DateTime.now();
       _caughtDate = DateTime(now.year, now.month, now.day);
     }
+
+    _initialIsPublic = d['isPublic'] == true;
   }
 
   @override
@@ -166,20 +170,6 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     });
   }
 
-  Future<void> _retakePhoto() async {
-    if (_saving) return;
-
-    final newPath = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const CameraCaptureScreen()),
-    );
-
-    if (newPath == null || newPath.isEmpty) return;
-
-    setState(() {
-      _localImagePath = newPath;
-    });
-  }
-
   Widget _buildPhotoBlock() {
     final l10n = AppLocalizations.of(context)!;
 
@@ -215,20 +205,23 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     color: Colors.black12,
                     child: const Center(child: Icon(Icons.photo, size: 48)),
                   ),
-                Positioned(
-                  left: 12,
-                  bottom: 12,
-                  child: FilledButton.tonalIcon(
-                    onPressed: _saving ? null : _retakePhoto,
-                    icon: const Icon(Icons.photo_camera),
-                    label: Text(l10n.retake),
-                  ),
-                ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 12),
+
+        // ✅ Helper text under photo (Add only, not Edit)
+        if (!widget.isEdit)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              l10n.addCatchPhotoHint,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ),
       ],
     );
   }
@@ -255,9 +248,6 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     return '${l10n.defaultDisplayNamePrefix} #$digits';
   }
 
-  /// ✅ Fetch current visibility group prefs for THIS user.
-  /// Missing field => default ['core'] (backward compatible).
-  /// Can be empty => user shares nothing besides photo/author.
   Future<List<String>> _fetchVisibilityGroups(String uid) async {
     try {
       final snap = await FirebaseFirestore.instance
@@ -278,7 +268,6 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     return const ['core'];
   }
 
-  /// ✅ For new docs: NEVER return FieldValue.delete(). Just omit fields.
   Map<String, dynamic> _authorDataForCreate({
     required bool makePublic,
     required AppLocalizations l10n,
@@ -299,7 +288,6 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     };
   }
 
-  /// ✅ For updates: delete is allowed.
   Map<String, dynamic> _authorPatchForUpdate({
     required bool makePublic,
     required AppLocalizations l10n,
@@ -341,7 +329,8 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       return;
     }
 
-    if (!widget.isEdit && (_localImagePath == null || _localImagePath!.isEmpty)) {
+    if (!widget.isEdit &&
+        (_localImagePath == null || _localImagePath!.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l10n.pleaseAddPhoto)),
       );
@@ -359,8 +348,6 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) throw Exception(l10n.notSignedIn);
 
-      // ✅ Critical fix: set visibilityGroups at share time,
-      // so Feed knows it can expand immediately.
       final List<String>? visibilityGroups =
           makePublic ? await _fetchVisibilityGroups(user.uid) : null;
 
@@ -379,7 +366,11 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       if (widget.isEdit) {
         final catchId = widget.catchRef!.id;
 
-        await widget.catchRef!.update({
+        // ✅ sharedAt logic (Option A):
+        // - private -> public: set sharedAt now
+        // - public -> private: delete sharedAt
+        // - public -> public or private -> private: do nothing
+        final patch = <String, dynamic>{
           'species': species.isEmpty ? null : species,
           'weightKg': weightKg,
           'lengthCm': lengthCm,
@@ -391,14 +382,30 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
           'isPublic': makePublic,
           if (makePublic) 'visibilityGroups': visibilityGroups,
           if (!makePublic) 'visibilityGroups': FieldValue.delete(),
-          ..._authorPatchForUpdate(makePublic: makePublic, l10n: l10n, user: user),
+          ..._authorPatchForUpdate(
+            makePublic: makePublic,
+            l10n: l10n,
+            user: user,
+          ),
           'updatedAt': FieldValue.serverTimestamp(),
-        });
+        };
+
+        if (makePublic && !_initialIsPublic) {
+          patch['sharedAt'] = FieldValue.serverTimestamp();
+        } else if (!makePublic && _initialIsPublic) {
+          patch['sharedAt'] = FieldValue.delete();
+        }
+
+        await widget.catchRef!.update(patch);
+
+        // Update local "initial" so subsequent saves don't bump sharedAt.
+        _initialIsPublic = makePublic;
 
         if (chosenPath != null && chosenPath.isNotEmpty) {
           _setStatus(l10n.savingPhotoOffline);
 
-          final persisted = await UploadQueueService.instance.persistImageToAppDir(
+          final persisted =
+              await UploadQueueService.instance.persistImageToAppDir(
             catchId: catchId,
             sourcePath: chosenPath,
           );
@@ -448,7 +455,15 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
           'updatedAt': FieldValue.serverTimestamp(),
           'isPublic': makePublic,
           if (makePublic) 'visibilityGroups': visibilityGroups,
-          ..._authorDataForCreate(makePublic: makePublic, l10n: l10n, user: user),
+
+          // ✅ sharedAt on create if public (Option A)
+          if (makePublic) 'sharedAt': FieldValue.serverTimestamp(),
+
+          ..._authorDataForCreate(
+            makePublic: makePublic,
+            l10n: l10n,
+            user: user,
+          ),
           'hasPhoto': false,
           'photoPath': null,
           'photoUrl': null,
@@ -457,7 +472,8 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
 
         _setStatus(l10n.savingPhotoOffline);
 
-        final persisted = await UploadQueueService.instance.persistImageToAppDir(
+        final persisted =
+            await UploadQueueService.instance.persistImageToAppDir(
           catchId: catchId,
           sourcePath: chosenPath!,
         );
@@ -520,6 +536,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
               child: ListView(
                 children: [
                   _buildPhotoBlock(),
+
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(l10n.caughtOn),
@@ -541,13 +558,15 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     ),
                     maxLength: 60,
                   ),
+
                   TextFormField(
                     controller: _weightCtrl,
                     focusNode: _weightFocus,
                     textInputAction: TextInputAction.next,
                     onFieldSubmitted: (_) =>
                         FocusScope.of(context).requestFocus(_lengthFocus),
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(
                       labelText: l10n.weightLabel,
                       hintText: l10n.optional,
@@ -556,10 +575,11 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     validator: (v) {
                       final kg = _parseKg(v ?? '');
                       if (kg == null) return null;
-                      if (kg < 0.01 || kg > 200) return l10n.weightRangeError;
+                      if (kg < 0.01 || kg > 400) return l10n.weightRangeError;
                       return null;
                     },
                   ),
+
                   TextFormField(
                     controller: _lengthCtrl,
                     focusNode: _lengthFocus,
@@ -575,10 +595,11 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     validator: (v) {
                       final cm = _parseCm(v ?? '');
                       if (cm == null) return null;
-                      if (cm < 1 || cm > 500) return l10n.lengthRangeError;
+                      if (cm < 1 || cm > 300) return l10n.lengthRangeError;
                       return null;
                     },
                   ),
+
                   TextFormField(
                     controller: _rigCtrl,
                     focusNode: _rigFocus,
@@ -591,6 +612,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     ),
                     maxLength: 80,
                   ),
+
                   TextFormField(
                     controller: _groundbaitCtrl,
                     focusNode: _groundbaitFocus,
@@ -603,6 +625,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     ),
                     maxLength: 80,
                   ),
+
                   TextFormField(
                     controller: _baitCtrl,
                     focusNode: _baitFocus,
@@ -615,6 +638,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     ),
                     maxLength: 80,
                   ),
+
                   TextFormField(
                     controller: _locationCtrl,
                     focusNode: _locationFocus,
@@ -626,7 +650,9 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     ),
                     maxLength: 80,
                   ),
+
                   const SizedBox(height: 16),
+
                   if (_saving) ...[
                     Row(
                       children: [
@@ -641,11 +667,13 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     ),
                     const SizedBox(height: 12),
                   ],
+
                   Row(
                     children: [
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: _saving ? null : () => _save(makePublic: false),
+                          onPressed:
+                              _saving ? null : () => _save(makePublic: false),
                           icon: const Icon(Icons.save_outlined),
                           label: Text(saveText),
                         ),
@@ -653,7 +681,8 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: FilledButton.icon(
-                          onPressed: _saving ? null : () => _save(makePublic: true),
+                          onPressed:
+                              _saving ? null : () => _save(makePublic: true),
                           icon: const Icon(Icons.public),
                           label: Text(l10n.saveAndShare),
                         ),

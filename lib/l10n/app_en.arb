@@ -92,8 +92,8 @@
   "kgUnit": "kg",
   "cmUnit": "cm",
 
-  "weightRangeError": "0.01 – 200 kg",
-  "lengthRangeError": "1 – 500 cm",
+  "weightRangeError": "0.01 – 400 kg",
+  "lengthRangeError": "1 – 300 cm",
 
   "catchSavedUploadMayRetry": "Catch saved ✅",
   "catchSavedUploadWillRetry": "Catch saved ✅. The photo will upload when connection is available.",
@@ -193,60 +193,10 @@
   "verificationEmailTooSoon": "A verification email was already sent. Please wait a bit and try again.",
   "sendingEmail": "Sending email…",
   "checkingVerification": "Checking verification…",
+
   "rigLabel": "Rig",
   "groundbaitLabel": "Groundbait",
   "baitLureLabel": "Bait/Lure",
-  "commonOk": "OK",
-  "commonCancel": "Cancel",
-  "commonSave": "Save",
-  "commonConfirm": "Confirm",
-  "commonSaved": "Saved.",
-  "commonGenericError": "Something went wrong. Please try again.",
-
-  "settingsSectionAccount": "Account",
-  "settingsSectionInfo": "Info",
-
-  "settingsDefaultUserName": "User",
-  "settingsDisplayNameNotSet": "Not set (will show a default name in the community)",
-  "settingsDisplayNameTitle": "Name in Community",
-  "settingsDisplayNameHint": "e.g. Tacho",
-  "settingsDisplayNameHelper": "This name is visible to others in the Community.",
-  "settingsDisplayNameTooShort": "Name must be at least 2 characters.",
-  "settingsDisplayNameTooLong": "Name can be up to 30 characters.",
-  "settingsDisplayNameSaved": "Name updated.",
-
-  "settingsLogoutTitle": "Log out",
-  "settingsLogoutConfirm": "Are you sure you want to log out?",
-
-  "settingsAboutTitle": "About CastLog",
-  "settingsAboutBody": "CastLog helps you log your catches and share selected ones in the Community.\n\n• Add catches with a photo and details\n• Share (or unshare) catches anytime\n• Your Community name is editable in Settings\n",
-
-  "settingsPrivacyTitle": "Privacy",
-  "settingsPrivacySubtitle": "What does “Shared” mean?",
-  "settingsPrivacyBody": "When a catch is marked as Shared:\n\n• It appears in the Community screen.\n• Others can see the photo and the fields shown in the Community.\n• Your Community name is visible.\n• If you unshare the catch, it disappears from the Community.\n• Be careful with location: it can reveal favorite spots.\n",
-
-  "settingsFeedGroupCoreTitle": "Core details",
-  "settingsFeedGroupCoreSubtitle": "Species, weight, length",
-  "settingsFeedGroupTackleTitle": "Tackle & bait",
-  "settingsFeedGroupTackleSubtitle": "Rig, bait/lure, groundbait",
-  "settingsFeedGroupMetaTitle": "Time & place",
-  "settingsFeedGroupMetaSubtitle": "Date and location (if available)",
-
-  "settingsDeleteAccountMenu": "Delete account",
-  "settingsDeleteAccountMenuHint": "Deletes your account and all your catches/photos",
-  "settingsDeleteAccountTitle": "Delete account",
-  "settingsDeleteAccountBody": "This will permanently delete your account and all your catches (including photos). This cannot be undone.",
-  "settingsDeleteAccountConfirmWord": "DELETE",
-  "settingsDeleteAccountTypeToConfirm": "To confirm, type: {word}",
-  "settingsDeleteAccountAction": "Delete",
-  "settingsDeleteAccountNotConfirmed": "Delete cancelled / not confirmed.",
-
-  "settingsReauthPasswordTitle": "Confirm with password",
-  "settingsReauthPasswordLabel": "Password",
-  "settingsReauthFailed": "Confirmation failed. {message}",
-
-  "settingsDeleteRequiresRecentLogin": "Please sign in again and try deleting your account.",
-  "settingsDeleteFailed": "Delete failed. {message}","settingsCommunityVisibilityTitle": "Community visibility",
 
   "commonOk": "OK",
   "commonCancel": "Cancel",
@@ -258,11 +208,9 @@
 
   "settingsSectionAccount": "Account",
   "settingsSectionInfo": "Info",
-  "settingsCommunityVisibilityTitle": "Community visibility",
 
   "settingsDefaultUserName": "User",
-
-  "settingsDisplayNameNotSet": "Not set (a default name will be shown in the community)",
+  "settingsDisplayNameNotSet": "Not set (will show a default name in the community)",
   "settingsDisplayNameTitle": "Name in Community",
   "settingsDisplayNameHint": "e.g. George",
   "settingsDisplayNameHelper": "This name is visible to others in the Community.",
@@ -284,6 +232,7 @@
   "settingsPrivacySubtitle": "What does “Shared” mean?",
   "settingsPrivacyBody": "When a catch is marked as Shared:\n\n• It appears in the Community screen.\n• Others can see the photo and the fields shown in the Community.\n• Your Community name is visible.\n• If you unshare the catch, it disappears from the Community.\n• Be careful with location: it can reveal favorite spots.\n",
 
+  "settingsCommunityVisibilityTitle": "Community visibility",
   "settingsFeedGroupCoreTitle": "Core details",
   "settingsFeedGroupCoreSubtitle": "Species, weight, length",
   "settingsFeedGroupTackleTitle": "Tackle & bait",
@@ -308,6 +257,8 @@
   "settingsDeleteFailed": "Delete failed. {message}",
 
   "defaultDisplayNamePrefix": "Angler",
-  "defaultDisplayNamePrefixEn": "Angler",
-  "defaultDisplayNamePrefixBg": "Рибар"
+  "photoLabel": "Photo",
+  "commonContinue": "Continue",
+  "addCatchPhotoHint": "Only the photo is required. Details are optional."
+
 }

@@ -92,8 +92,8 @@
   "kgUnit": "кг",
   "cmUnit": "см",
 
-  "weightRangeError": "0,01 – 200 кг",
-  "lengthRangeError": "1 – 500 см",
+  "weightRangeError": "0,01 – 400 кг",
+  "lengthRangeError": "1 – 300 см",
 
   "catchSavedUploadMayRetry": "Уловът е запазен ✅",
   "catchSavedUploadWillRetry": "Уловът е запазен ✅. Снимката ще се качи, когато има интернет връзка.",
@@ -193,62 +193,10 @@
   "verificationEmailTooSoon": "Вече изпратихме имейл. Моля, изчакай малко и опитай отново.",
   "sendingEmail": "Изпращаме имейл…",
   "checkingVerification": "Проверяваме потвърждението…",
+
   "rigLabel": "Монтаж",
   "groundbaitLabel": "Захранка",
   "baitLureLabel": "Стръв/примамка",
-
-  "commonOk": "ОК",
-  "commonCancel": "Отказ",
-  "commonSave": "Запази",
-  "commonConfirm": "Потвърди",
-  "commonSaved": "Запазено.",
-  "commonGenericError": "Нещо се обърка. Опитай отново.",
-
-  "settingsSectionAccount": "Акаунт",
-  "settingsSectionInfo": "Информация",
-
-  "settingsDefaultUserName": "Потребител",
-  "settingsDisplayNameNotSet": "Не е зададено (ще се показва име по подразбиране в Общността)",
-  "settingsDisplayNameTitle": "Име в Общността",
-  "settingsDisplayNameHint": "напр. Тачо",
-  "settingsDisplayNameHelper": "Това име се вижда от другите в Общността.",
-  "settingsDisplayNameTooShort": "Името трябва да е поне 2 символа.",
-  "settingsDisplayNameTooLong": "Името може да е до 30 символа.",
-  "settingsDisplayNameSaved": "Името е обновено.",
-
-  "settingsLogoutTitle": "Изход",
-  "settingsLogoutConfirm": "Сигурен ли си, че искаш да излезеш?",
-
-  "settingsAboutTitle": "За CastLog",
-  "settingsAboutBody": "CastLog ти помага да записваш улови и да споделяш избрани в Общността.\n\n• Добавяй улови със снимка и детайли\n• Споделяй/спирай споделяне по всяко време\n• Името ти в Общността се сменя от Настройки\n",
-
-  "settingsPrivacyTitle": "Поверителност",
-  "settingsPrivacySubtitle": "Какво означава „Споделен“?",
-  "settingsPrivacyBody": "Когато уловът е „Споделен“:\n\n• Появява се в екрана „Общност“.\n• Другите виждат снимката и полетата, които се показват в Общността.\n• Името ти в Общността се вижда публично.\n• Ако спреш споделянето, уловът изчезва от Общността.\n• Внимание с локация: може да разкрие любими места.\n",
-
-  "settingsFeedGroupCoreTitle": "Основни",
-  "settingsFeedGroupCoreSubtitle": "Вид, кг, см",
-  "settingsFeedGroupTackleTitle": "Такъм и стръв",
-  "settingsFeedGroupTackleSubtitle": "Монтаж, стръв/примамка, захранка",
-  "settingsFeedGroupMetaTitle": "Време и място",
-  "settingsFeedGroupMetaSubtitle": "Дата и локация (ако има)",
-
-  "settingsDeleteAccountMenu": "Изтрий акаунта",
-  "settingsDeleteAccountMenuHint": "Изтрива акаунта + всички улови/снимки",
-  "settingsDeleteAccountTitle": "Изтриване на акаунт",
-  "settingsDeleteAccountBody": "Това ще изтрие завинаги акаунта ти и всички твои улови (включително снимки). Не може да се върне.",
-  "settingsDeleteAccountConfirmWord": "ИЗТРИЙ",
-  "settingsDeleteAccountTypeToConfirm": "За потвърждение напиши: {word}",
-  "settingsDeleteAccountAction": "Изтрий",
-  "settingsDeleteAccountNotConfirmed": "Изтриването е отказано/непотвърдено.",
-
-  "settingsReauthPasswordTitle": "Потвърди с парола",
-  "settingsReauthPasswordLabel": "Парола",
-  "settingsReauthFailed": "Неуспешно потвърждение. {message}",
-
-  "settingsDeleteRequiresRecentLogin": "Нужно е да се впишеш отново и да опиташ пак.",
-  "settingsDeleteFailed": "Неуспешно изтриване. {message}",
-  "settingsCommunityVisibilityTitle": "Показване в Общността",
 
   "commonOk": "ОК",
   "commonCancel": "Отказ",
@@ -260,10 +208,8 @@
 
   "settingsSectionAccount": "Акаунт",
   "settingsSectionInfo": "Информация",
-  "settingsCommunityVisibilityTitle": "Показване в Общността",
 
   "settingsDefaultUserName": "Потребител",
-
   "settingsDisplayNameNotSet": "Не е зададено (ще се показва име по подразбиране в Общността)",
   "settingsDisplayNameTitle": "Име в Общността",
   "settingsDisplayNameHint": "напр. Георги",
@@ -286,6 +232,7 @@
   "settingsPrivacySubtitle": "Какво означава „Споделен“?",
   "settingsPrivacyBody": "Когато уловът е „Споделен“:\n\n• Появява се в екрана „Общност“.\n• Другите виждат снимката и полетата, които се показват в Общността.\n• Името ти в Общността се вижда публично.\n• Ако спреш споделянето, уловът изчезва от Общността.\n• Внимание с локация: може да разкрие любими места.\n",
 
+  "settingsCommunityVisibilityTitle": "Показване в Общността",
   "settingsFeedGroupCoreTitle": "Основни",
   "settingsFeedGroupCoreSubtitle": "Вид, кг, см",
   "settingsFeedGroupTackleTitle": "Такъм и стръв",
@@ -308,8 +255,11 @@
 
   "settingsDeleteRequiresRecentLogin": "Нужно е да се впишеш отново и да опиташ пак.",
   "settingsDeleteFailed": "Неуспешно изтриване. {message}",
+
   "defaultDisplayNamePrefix": "Рибар",
-  "defaultDisplayNamePrefixEn": "Angler",
-  "defaultDisplayNamePrefixBg": "Рибар"
+  "photoLabel": "Снимка",
+  "commonContinue": "Продължи",
+  "addCatchPhotoHint": "Нужна е само снимка. Детайлите са по избор."
+
 
 }

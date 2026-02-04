@@ -25,7 +25,10 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
   FlashMode _flashMode = FlashMode.off;
   int _cameraIndex = 0;
 
-  String? _lastThumbPath; // thumbnail shown in the little gallery window
+  // When a photo is taken, we go to preview mode instead of popping immediately.
+  String? _capturedPath;
+
+  bool get _isPreview => _capturedPath != null && _capturedPath!.isNotEmpty;
 
   @override
   void initState() {
@@ -46,9 +49,9 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
       }
 
       // Prefer back camera if available
-      final backIndex = cams.indexWhere(
-        (c) => c.lensDirection == CameraLensDirection.back,
-      );
+      final backIndex =
+          cams.indexWhere((c) => c.lensDirection == CameraLensDirection.back);
+
       _cameras = cams;
       _cameraIndex = backIndex >= 0 ? backIndex : 0;
 
@@ -72,7 +75,6 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
     );
 
     _controller = ctrl;
-
     await ctrl.initialize();
     await ctrl.setFlashMode(_flashMode);
 
@@ -96,8 +98,10 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
 
   Future<void> _switchCamera() async {
     if (_cameras.length < 2) return;
+
     final nextIndex = (_cameraIndex + 1) % _cameras.length;
     _cameraIndex = nextIndex;
+
     setState(() => _initializing = true);
     await _startController(_cameras[_cameraIndex]);
   }
@@ -113,10 +117,10 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
       setState(() => _takingPhoto = true);
 
       final file = await ctrl.takePicture();
-
       if (!mounted) return;
-      // Return image path to caller
-      Navigator.of(context).pop<String>(file.path);
+
+      // ✅ Go to preview mode (do NOT pop yet)
+      setState(() => _capturedPath = file.path);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -137,10 +141,8 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
       );
       if (xfile == null) return;
 
-      // Update thumbnail so user sees it immediately (nice UX)
-      if (mounted) setState(() => _lastThumbPath = xfile.path);
-
       if (!mounted) return;
+      // ✅ Gallery selection goes straight to details screen
       Navigator.of(context).pop<String>(xfile.path);
     } catch (_) {
       if (!mounted) return;
@@ -150,27 +152,93 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
     }
   }
 
+  void _retake() {
+    setState(() => _capturedPath = null);
+  }
+
+  void _continue() {
+    final path = _capturedPath;
+    if (path == null || path.isEmpty) return;
+    Navigator.of(context).pop<String>(path);
+  }
+
   @override
   void dispose() {
     _controller?.dispose();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildPreview(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final path = _capturedPath!;
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: Image.file(
+            File(path),
+            fit: BoxFit.cover,
+          ),
+        ),
+
+        // Top close
+        Positioned(
+          left: 12,
+          top: 8,
+          child: SafeArea(
+            bottom: false,
+            child: IconButton(
+              onPressed: () => Navigator.of(context).pop<String?>(null),
+              icon: const Icon(Icons.close, color: Colors.white),
+            ),
+          ),
+        ),
+
+        // Bottom buttons
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: 16,
+          child: SafeArea(
+            top: false,
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _retake,
+                    icon: const Icon(Icons.refresh),
+                    label: Text(l10n.retake),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: const BorderSide(color: Colors.white54),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _continue,
+                    icon: const Icon(Icons.check),
+                    label: Text(l10n.commonContinue),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCamera(BuildContext context) {
     final ctrl = _controller;
 
-    if (_initializing) {
-      return const Scaffold(
-        backgroundColor: Colors.black,
-        body: SafeArea(
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      );
-    }
-
     if (ctrl == null || !ctrl.value.isInitialized) {
+      final l10n = AppLocalizations.of(context)!;
       return Scaffold(
         backgroundColor: Colors.black,
         appBar: AppBar(
@@ -189,106 +257,110 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
       );
     }
 
+    return Stack(
+      children: [
+        // Camera preview
+        Positioned.fill(
+          child: FittedBox(
+            fit: BoxFit.cover,
+            child: SizedBox(
+              width: ctrl.value.previewSize?.height ?? 1,
+              height: ctrl.value.previewSize?.width ?? 1,
+              child: CameraPreview(ctrl),
+            ),
+          ),
+        ),
+
+        // Top controls
+        Positioned(
+          left: 12,
+          right: 12,
+          top: 8,
+          child: SafeArea(
+            bottom: false,
+            child: Row(
+              children: [
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop<String?>(null),
+                  icon: const Icon(Icons.close, color: Colors.white),
+                ),
+                const Spacer(),
+                IconButton(
+                  onPressed: _toggleFlash,
+                  icon: Icon(
+                    _flashMode == FlashMode.auto
+                        ? Icons.flash_auto
+                        : Icons.flash_off,
+                    color: Colors.white,
+                  ),
+                ),
+                if (_cameras.length > 1)
+                  IconButton(
+                    onPressed: _switchCamera,
+                    icon: const Icon(Icons.cameraswitch, color: Colors.white),
+                  ),
+              ],
+            ),
+          ),
+        ),
+
+        // Bottom controls
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 18,
+          child: SafeArea(
+            top: false,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                // ✅ No thumbnail, just gallery button
+                IconButton(
+                  onPressed: _pickFromGallery,
+                  icon: const Icon(Icons.photo_library, color: Colors.white),
+                  iconSize: 34,
+                ),
+
+                // Capture button
+                GestureDetector(
+                  onTap: _takingPhoto ? null : _takePhoto,
+                  child: Container(
+                    width: 78,
+                    height: 78,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 5),
+                      color: _takingPhoto
+                          ? Colors.white24
+                          : Colors.transparent,
+                    ),
+                  ),
+                ),
+
+                // Spacer to balance layout
+                const SizedBox(width: 54, height: 54),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_initializing) {
+      return const Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            // Camera preview
-            Positioned.fill(
-              child: FittedBox(
-                fit: BoxFit.cover,
-                child: SizedBox(
-                  width: ctrl.value.previewSize?.height ?? 1,
-                  height: ctrl.value.previewSize?.width ?? 1,
-                  child: CameraPreview(ctrl),
-                ),
-              ),
-            ),
-
-            // Top controls
-            Positioned(
-              left: 12,
-              right: 12,
-              top: 8,
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop<String?>(null),
-                    icon: const Icon(Icons.close, color: Colors.white),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: _toggleFlash,
-                    icon: Icon(
-                      _flashMode == FlashMode.auto
-                          ? Icons.flash_auto
-                          : Icons.flash_off,
-                      color: Colors.white,
-                    ),
-                  ),
-                  if (_cameras.length > 1)
-                    IconButton(
-                      onPressed: _switchCamera,
-                      icon: const Icon(Icons.cameraswitch, color: Colors.white),
-                    ),
-                ],
-              ),
-            ),
-
-            // Bottom controls
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 18,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  // Little gallery window / thumbnail
-                  GestureDetector(
-                    onTap: _pickFromGallery,
-                    child: Container(
-                      width: 54,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.35),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.white24),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: _lastThumbPath != null
-                          ? Image.file(
-                              File(_lastThumbPath!),
-                              fit: BoxFit.cover,
-                            )
-                          : const Icon(Icons.photo_library, color: Colors.white),
-                    ),
-                  ),
-
-                  // Capture button
-                  GestureDetector(
-                    onTap: _takingPhoto ? null : _takePhoto,
-                    child: Container(
-                      width: 78,
-                      height: 78,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 5),
-                        color: _takingPhoto
-                            ? Colors.white24
-                            : Colors.transparent,
-                      ),
-                    ),
-                  ),
-
-                  // Spacer dummy to balance layout
-                  const SizedBox(width: 54, height: 54),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+      body: _isPreview ? _buildPreview(context) : _buildCamera(context),
     );
   }
 }

@@ -479,13 +479,13 @@ abstract class AppLocalizations {
   /// No description provided for @weightRangeError.
   ///
   /// In en, this message translates to:
-  /// **'0.01 – 200 kg'**
+  /// **'0.01 – 400 kg'**
   String get weightRangeError;
 
   /// No description provided for @lengthRangeError.
   ///
   /// In en, this message translates to:
-  /// **'1 – 500 cm'**
+  /// **'1 – 300 cm'**
   String get lengthRangeError;
 
   /// No description provided for @catchSavedUploadMayRetry.
@@ -974,6 +974,12 @@ abstract class AppLocalizations {
   /// **'Confirm'**
   String get commonConfirm;
 
+  /// No description provided for @commonApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get commonApply;
+
   /// No description provided for @commonSaved.
   ///
   /// In en, this message translates to:
@@ -1007,7 +1013,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDisplayNameNotSet.
   ///
   /// In en, this message translates to:
-  /// **'Not set (a default name will be shown in the community)'**
+  /// **'Not set (will show a default name in the community)'**
   String get settingsDisplayNameNotSet;
 
   /// No description provided for @settingsDisplayNameTitle.
@@ -1058,6 +1064,24 @@ abstract class AppLocalizations {
   /// **'Are you sure you want to log out?'**
   String get settingsLogoutConfirm;
 
+  /// No description provided for @settingsLanguageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguageTitle;
+
+  /// No description provided for @settingsLanguageEnglish.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get settingsLanguageEnglish;
+
+  /// No description provided for @settingsLanguageBulgarian.
+  ///
+  /// In en, this message translates to:
+  /// **'Bulgarian'**
+  String get settingsLanguageBulgarian;
+
   /// No description provided for @settingsAboutTitle.
   ///
   /// In en, this message translates to:
@@ -1087,6 +1111,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'When a catch is marked as Shared:\n\n• It appears in the Community screen.\n• Others can see the photo and the fields shown in the Community.\n• Your Community name is visible.\n• If you unshare the catch, it disappears from the Community.\n• Be careful with location: it can reveal favorite spots.\n'**
   String get settingsPrivacyBody;
+
+  /// No description provided for @settingsCommunityVisibilityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Community visibility'**
+  String get settingsCommunityVisibilityTitle;
 
   /// No description provided for @settingsFeedGroupCoreTitle.
   ///
@@ -1202,53 +1232,29 @@ abstract class AppLocalizations {
   /// **'Delete failed. {message}'**
   String settingsDeleteFailed(Object message);
 
-  /// No description provided for @settingsCommunityVisibilityTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Community visibility'**
-  String get settingsCommunityVisibilityTitle;
-
-  /// No description provided for @commonApply.
-  ///
-  /// In en, this message translates to:
-  /// **'Apply'**
-  String get commonApply;
-
-  /// No description provided for @settingsLanguageTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Language'**
-  String get settingsLanguageTitle;
-
-  /// No description provided for @settingsLanguageEnglish.
-  ///
-  /// In en, this message translates to:
-  /// **'English'**
-  String get settingsLanguageEnglish;
-
-  /// No description provided for @settingsLanguageBulgarian.
-  ///
-  /// In en, this message translates to:
-  /// **'Bulgarian'**
-  String get settingsLanguageBulgarian;
-
   /// No description provided for @defaultDisplayNamePrefix.
   ///
   /// In en, this message translates to:
   /// **'Angler'**
   String get defaultDisplayNamePrefix;
 
-  /// No description provided for @defaultDisplayNamePrefixEn.
+  /// No description provided for @photoLabel.
   ///
   /// In en, this message translates to:
-  /// **'Angler'**
-  String get defaultDisplayNamePrefixEn;
+  /// **'Photo'**
+  String get photoLabel;
 
-  /// No description provided for @defaultDisplayNamePrefixBg.
+  /// No description provided for @commonContinue.
   ///
   /// In en, this message translates to:
-  /// **'Рибар'**
-  String get defaultDisplayNamePrefixBg;
+  /// **'Continue'**
+  String get commonContinue;
+
+  /// No description provided for @addCatchPhotoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the photo is required. Details are optional.'**
+  String get addCatchPhotoHint;
 }
 
 class _AppLocalizationsDelegate

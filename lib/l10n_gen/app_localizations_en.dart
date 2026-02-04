@@ -212,10 +212,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cmUnit => 'cm';
 
   @override
-  String get weightRangeError => '0.01 – 200 kg';
+  String get weightRangeError => '0.01 – 400 kg';
 
   @override
-  String get lengthRangeError => '1 – 500 cm';
+  String get lengthRangeError => '1 – 300 cm';
 
   @override
   String get catchSavedUploadMayRetry => 'Catch saved ✅';
@@ -479,6 +479,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonConfirm => 'Confirm';
 
   @override
+  String get commonApply => 'Apply';
+
+  @override
   String get commonSaved => 'Saved.';
 
   @override
@@ -495,7 +498,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsDisplayNameNotSet =>
-      'Not set (a default name will be shown in the community)';
+      'Not set (will show a default name in the community)';
 
   @override
   String get settingsDisplayNameTitle => 'Name in Community';
@@ -524,6 +527,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLogoutConfirm => 'Are you sure you want to log out?';
 
   @override
+  String get settingsLanguageTitle => 'Language';
+
+  @override
+  String get settingsLanguageEnglish => 'English';
+
+  @override
+  String get settingsLanguageBulgarian => 'Bulgarian';
+
+  @override
   String get settingsAboutTitle => 'About CastLog';
 
   @override
@@ -539,6 +551,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsPrivacyBody =>
       'When a catch is marked as Shared:\n\n• It appears in the Community screen.\n• Others can see the photo and the fields shown in the Community.\n• Your Community name is visible.\n• If you unshare the catch, it disappears from the Community.\n• Be careful with location: it can reveal favorite spots.\n';
+
+  @override
+  String get settingsCommunityVisibilityTitle => 'Community visibility';
 
   @override
   String get settingsFeedGroupCoreTitle => 'Core details';
@@ -609,26 +624,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsCommunityVisibilityTitle => 'Community visibility';
-
-  @override
-  String get commonApply => 'Apply';
-
-  @override
-  String get settingsLanguageTitle => 'Language';
-
-  @override
-  String get settingsLanguageEnglish => 'English';
-
-  @override
-  String get settingsLanguageBulgarian => 'Bulgarian';
-
-  @override
   String get defaultDisplayNamePrefix => 'Angler';
 
   @override
-  String get defaultDisplayNamePrefixEn => 'Angler';
+  String get photoLabel => 'Photo';
 
   @override
-  String get defaultDisplayNamePrefixBg => 'Рибар';
+  String get commonContinue => 'Continue';
+
+  @override
+  String get addCatchPhotoHint =>
+      'Only the photo is required. Details are optional.';
 }

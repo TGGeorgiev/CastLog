@@ -211,10 +211,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get cmUnit => 'см';
 
   @override
-  String get weightRangeError => '0,01 – 200 кг';
+  String get weightRangeError => '0,01 – 400 кг';
 
   @override
-  String get lengthRangeError => '1 – 500 см';
+  String get lengthRangeError => '1 – 300 см';
 
   @override
   String get catchSavedUploadMayRetry => 'Уловът е запазен ✅';
@@ -480,6 +480,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get commonConfirm => 'Потвърди';
 
   @override
+  String get commonApply => 'Приложи';
+
+  @override
   String get commonSaved => 'Запазено.';
 
   @override
@@ -524,6 +527,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get settingsLogoutConfirm => 'Сигурен ли си, че искаш да излезеш?';
 
   @override
+  String get settingsLanguageTitle => 'Език';
+
+  @override
+  String get settingsLanguageEnglish => 'English';
+
+  @override
+  String get settingsLanguageBulgarian => 'Български';
+
+  @override
   String get settingsAboutTitle => 'За CastLog';
 
   @override
@@ -539,6 +551,9 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get settingsPrivacyBody =>
       'Когато уловът е „Споделен“:\n\n• Появява се в екрана „Общност“.\n• Другите виждат снимката и полетата, които се показват в Общността.\n• Името ти в Общността се вижда публично.\n• Ако спреш споделянето, уловът изчезва от Общността.\n• Внимание с локация: може да разкрие любими места.\n';
+
+  @override
+  String get settingsCommunityVisibilityTitle => 'Показване в Общността';
 
   @override
   String get settingsFeedGroupCoreTitle => 'Основни';
@@ -609,26 +624,14 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get settingsCommunityVisibilityTitle => 'Показване в Общността';
-
-  @override
-  String get commonApply => 'Приложи';
-
-  @override
-  String get settingsLanguageTitle => 'Език';
-
-  @override
-  String get settingsLanguageEnglish => 'English';
-
-  @override
-  String get settingsLanguageBulgarian => 'Български';
-
-  @override
   String get defaultDisplayNamePrefix => 'Рибар';
 
   @override
-  String get defaultDisplayNamePrefixEn => 'Angler';
+  String get photoLabel => 'Снимка';
 
   @override
-  String get defaultDisplayNamePrefixBg => 'Рибар';
+  String get commonContinue => 'Продължи';
+
+  @override
+  String get addCatchPhotoHint => 'Нужна е само снимка. Детайлите са по избор.';
 }

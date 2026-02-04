@@ -75,12 +75,33 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
     }
   }
 
+  /// ✅ OPTION A: Feed is ordered by the moment a catch was shared (sharedAt),
+  /// not by createdAt (when the catch was created).
   Query<Map<String, dynamic>> _baseQuery() {
     return _firestore
         .collection('catches')
         .where('isPublic', isEqualTo: true)
-        .orderBy('createdAt', descending: true)
+        .orderBy('sharedAt', descending: true)
         .limit(_pageSize);
+  }
+
+  void _warmImagesForDocs(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+    if (!mounted) return;
+
+    for (final d in docs) {
+      final data = d.data();
+      final fut = _photoFutureFor(data);
+      unawaited(() async {
+        final url = await fut;
+        if (!mounted) return;
+        if (url == null || url.isEmpty) return;
+        try {
+          await precacheImage(NetworkImage(url), context);
+        } catch (_) {
+          // ignore precache failures
+        }
+      }());
+    }
   }
 
   Future<void> _loadInitial() async {
@@ -107,6 +128,9 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
       _items.addAll(snap.docs);
       _lastDoc = snap.docs.isNotEmpty ? snap.docs.last : null;
       _hasMore = snap.docs.length == _pageSize;
+
+      // ✅ Non-blocking: warm next scroll images
+      _warmImagesForDocs(snap.docs);
 
       setState(() => _isInitialLoading = false);
     } catch (e) {
@@ -135,6 +159,9 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
           .timeout(const Duration(seconds: 12));
 
       if (!mounted) return;
+
+      // ✅ Non-blocking: warm next scroll images
+      _warmImagesForDocs(snap.docs);
 
       setState(() {
         _items
@@ -168,6 +195,9 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
 
       if (!mounted) return;
 
+      // ✅ Non-blocking: warm next scroll images for this page
+      _warmImagesForDocs(snap.docs);
+
       setState(() {
         _items.addAll(snap.docs);
         _lastDoc = snap.docs.isNotEmpty ? snap.docs.last : _lastDoc;
@@ -183,7 +213,6 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
 
   void _applyError(Object e) {
     final l10n = AppLocalizations.of(context)!;
-
     setState(() {
       _errorUserMessage = l10n.errorGeneric;
       _errorDebugDetails = e.toString();
@@ -363,6 +392,8 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
       onRefresh: _refresh,
       child: ListView.builder(
         controller: _scrollController,
+        // ✅ Helps reduce "white flashes" on fast scroll; adjust if needed
+        cacheExtent: 1400,
         itemCount: _items.length + 1,
         itemBuilder: (context, index) {
           if (index == _items.length) {
@@ -379,20 +410,22 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
           final catchId = doc.id;
 
           final expanded = _expandedCatchId == catchId;
-
           final groups = _parseVisibilityGroups(data['visibilityGroups']);
 
-          return _FeedCatchCard(
-            data: data,
-            expanded: expanded,
-            visibilityGroups: groups,
-            onToggle: () {
-              HapticFeedback.selectionClick();
-              _toggleExpanded(catchId);
-            },
-            photoFuture: _photoFutureFor(data),
-            authorNameFuture: _authorNameFutureFor(data),
-            formatDate: _formatDate,
+          return RepaintBoundary(
+            child: _FeedCatchCard(
+              key: ValueKey(catchId),
+              data: data,
+              expanded: expanded,
+              visibilityGroups: groups,
+              onToggle: () {
+                HapticFeedback.selectionClick();
+                _toggleExpanded(catchId);
+              },
+              photoFuture: _photoFutureFor(data),
+              authorNameFuture: _authorNameFutureFor(data),
+              formatDate: _formatDate,
+            ),
           );
         },
       ),
@@ -402,6 +435,7 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
 
 class _FeedCatchCard extends StatelessWidget {
   const _FeedCatchCard({
+    super.key,
     required this.data,
     required this.expanded,
     required this.visibilityGroups,
@@ -447,6 +481,103 @@ class _FeedCatchCard extends StatelessWidget {
     return (first + second).toUpperCase();
   }
 
+  Widget _chip(BuildContext context, String text) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: cs.surfaceVariant.withOpacity(0.7),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: cs.outlineVariant.withOpacity(0.6)),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.labelMedium,
+      ),
+    );
+  }
+
+  Widget _buildDetailChips(BuildContext context, AppLocalizations l10n) {
+    final showCore = visibilityGroups.contains('core');
+    final showMeta = visibilityGroups.contains('meta');
+
+    final chips = <Widget>[];
+
+    if (showCore) {
+      final weight = _formatKg(data['weightKg']);
+      final length = _formatCm(data['lengthCm']);
+      if (weight != null) chips.add(_chip(context, '$weight ${l10n.kgUnit}'));
+      if (length != null) chips.add(_chip(context, '$length ${l10n.cmUnit}'));
+    }
+
+    if (showMeta) {
+      final location = (data['location'] ?? '').toString().trim();
+      if (location.isNotEmpty) chips.add(_chip(context, location));
+    }
+
+    if (chips.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: chips,
+      ),
+    );
+  }
+
+  Widget _photoSkeleton() {
+    return const AspectRatio(
+      aspectRatio: 4 / 3,
+      child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+    );
+  }
+
+  Widget _buildNetworkPhoto(
+    BuildContext context, {
+    required String url,
+  }) {
+    // We know the box is 4/3; decode close to what we actually display.
+    return AspectRatio(
+      aspectRatio: 4 / 3,
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final dpr = MediaQuery.of(context).devicePixelRatio;
+          final cw = (c.maxWidth * dpr).round();
+          final ch = ((c.maxWidth * (3 / 4)) * dpr).round();
+
+          return Image.network(
+            url,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            cacheWidth: cw > 0 ? cw : null,
+            cacheHeight: ch > 0 ? ch : null,
+            filterQuality: FilterQuality.low,
+            loadingBuilder: (context, child, progress) {
+              if (progress == null) return child;
+              return _photoSkeleton();
+            },
+            errorBuilder: (_, __, ___) => AspectRatio(
+              aspectRatio: 4 / 3,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: const [
+                    Icon(Icons.broken_image),
+                    SizedBox(height: 6),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -462,19 +593,18 @@ class _FeedCatchCard extends StatelessWidget {
         ? l10n.catchTitleFallback
         : speciesRaw.toString().trim();
 
-    final weight = _formatKg(data['weightKg']);
-    final length = _formatCm(data['lengthCm']);
-
     final rig = (data['rig'] ?? '').toString().trim();
     final groundbait = (data['groundbait'] ?? '').toString().trim();
     final bait = (data['bait'] ?? '').toString().trim();
     final location = (data['location'] ?? '').toString().trim();
-
     final date = formatDate(data['caughtAt']);
 
-    final hasAnyDetails = (showTackle &&
-            (rig.isNotEmpty || groundbait.isNotEmpty || bait.isNotEmpty)) ||
-        (showMeta && (date.isNotEmpty || location.isNotEmpty));
+    final hasTackleDetails =
+        rig.isNotEmpty || groundbait.isNotEmpty || bait.isNotEmpty;
+    final hasMetaDetails = date.isNotEmpty || location.isNotEmpty;
+
+    final hasAnyDetails =
+        (showTackle && hasTackleDetails) || (showMeta && hasMetaDetails);
 
     final canExpand = hasAnyDetails;
 
@@ -533,15 +663,11 @@ class _FeedCatchCard extends StatelessWidget {
                   },
                 ),
               ),
-
               FutureBuilder<String?>(
                 future: photoFuture,
                 builder: (context, snap) {
                   if (snap.connectionState == ConnectionState.waiting) {
-                    return const AspectRatio(
-                      aspectRatio: 4 / 3,
-                      child: Center(child: CircularProgressIndicator()),
-                    );
+                    return _photoSkeleton();
                   }
                   final url = snap.data;
                   if (url == null) {
@@ -559,40 +685,21 @@ class _FeedCatchCard extends StatelessWidget {
                       ),
                     );
                   }
-                  return AspectRatio(
-                    aspectRatio: 4 / 3,
-                    child: Image.network(
-                      url,
-                      fit: BoxFit.cover,
-                      gaplessPlayback: true,
-                    ),
-                  );
+
+                  return _buildNetworkPhoto(context, url: url);
                 },
               ),
-
-              if (showCore)
+              if (showCore || showMeta)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(species, style: titleStyle),
-                      const SizedBox(height: 6),
-                      if (weight != null || length != null)
-                        Row(
-                          children: [
-                            if (weight != null)
-                              Text('$weight ${l10n.kgUnit}', style: titleStyle),
-                            if (weight != null && length != null)
-                              Text(' • ', style: titleStyle),
-                            if (length != null)
-                              Text('$length ${l10n.cmUnit}', style: titleStyle),
-                          ],
-                        ),
+                      if (showCore) Text(species, style: titleStyle),
+                      _buildDetailChips(context, l10n),
                     ],
                   ),
                 ),
-
               AnimatedSize(
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
@@ -660,7 +767,6 @@ class _ExpandedDetails extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Divider(height: 14),
-
             if (showTackle && rig.isNotEmpty) ...[
               _DetailRow(label: l10n.rigLabel, value: rig),
               const SizedBox(height: 6),
@@ -673,13 +779,9 @@ class _ExpandedDetails extends StatelessWidget {
               _DetailRow(label: l10n.baitLureLabel, value: bait),
               const SizedBox(height: 6),
             ],
-
             if (showMeta && date.isNotEmpty) ...[
               _DetailRow(label: l10n.caughtOn, value: date),
               const SizedBox(height: 6),
-            ],
-            if (showMeta && location.isNotEmpty) ...[
-              _DetailRow(label: l10n.locationLabel, value: location),
             ],
           ],
         ),

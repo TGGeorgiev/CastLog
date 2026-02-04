@@ -36,10 +36,7 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
   Future<T> _withTimeout<T>(Future<T> future, Duration timeout) {
     return Future.any(<Future<T>>[
       future,
-      Future<T>.delayed(
-        timeout,
-        () => throw TimeoutException('Operation timed out'),
-      ),
+      Future<T>.delayed(timeout, () => throw TimeoutException('Operation timed out')),
     ]);
   }
 
@@ -82,34 +79,6 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
     final s = v.toString();
     if (s.endsWith('.0')) return s.substring(0, s.length - 2);
     return s;
-  }
-
-  String _buildInfoLine(AppLocalizations l10n, Map<String, dynamic> data) {
-    final weight = data['weightKg'];
-    final length = data['lengthCm'];
-    final locationRaw = data['location'];
-
-    final parts = <String>[];
-
-    if (weight is num) {
-      parts.add('${_formatNum(weight)} ${l10n.kgUnit}');
-    } else {
-      parts.add('— ${l10n.kgUnit}');
-    }
-
-    if (length is num) {
-      parts.add('${_formatNum(length)} ${l10n.cmUnit}');
-    } else {
-      parts.add('— ${l10n.cmUnit}');
-    }
-
-    final location =
-        (locationRaw == null) ? '' : locationRaw.toString().trim();
-    if (location.isNotEmpty) parts.add(location);
-
-    final hasAny =
-        (weight is num) || (length is num) || location.isNotEmpty;
-    return hasAny ? parts.join(' • ') : '';
   }
 
   Future<void> _retryUploads() async {
@@ -214,6 +183,57 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  // ✅ Suggestion #2: show details as small chips instead of long text line
+  Widget _buildDetailChips(AppLocalizations l10n, Map<String, dynamic> data) {
+    final weight = data['weightKg'];
+    final length = data['lengthCm'];
+    final locationRaw = data['location'];
+
+    final chips = <Widget>[];
+
+    if (weight is num) {
+      chips.add(_chip('${_formatNum(weight)} ${l10n.kgUnit}'));
+    }
+
+    if (length is num) {
+      chips.add(_chip('${_formatNum(length)} ${l10n.cmUnit}'));
+    }
+
+    final location = (locationRaw == null) ? '' : locationRaw.toString().trim();
+    if (location.isNotEmpty) {
+      chips.add(_chip(location));
+    }
+
+    if (chips.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: chips,
+      ),
+    );
+  }
+
+  Widget _chip(String text) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: cs.surfaceVariant.withOpacity(0.7),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: cs.outlineVariant.withOpacity(0.6)),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.labelMedium,
+      ),
     );
   }
 
@@ -343,10 +363,9 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
               final data = doc.data();
 
               final speciesRaw = data['species'];
-              final species =
-                  (speciesRaw == null || speciesRaw.toString().trim().isEmpty)
-                      ? l10n.unknownSpecies
-                      : speciesRaw.toString();
+              final species = (speciesRaw == null || speciesRaw.toString().trim().isEmpty)
+                  ? l10n.unknownSpecies
+                  : speciesRaw.toString();
 
               final photoUrl = data['photoUrl'] as String?;
               final uploadStatus = data['uploadStatus'] as String?;
@@ -356,7 +375,6 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
                   : caughtAt.toDate().toLocal().toString().split(' ').first;
 
               final isPublic = data['isPublic'] == true;
-              final infoLine = _buildInfoLine(l10n, data);
 
               return ListTile(
                 leading: _thumbWithStatus(
@@ -371,18 +389,10 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (infoLine.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          infoLine,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
+                    _buildDetailChips(l10n, data),
                     if (dateText.isNotEmpty)
                       Padding(
-                        padding: const EdgeInsets.only(top: 4),
+                        padding: const EdgeInsets.only(top: 8),
                         child: Row(
                           children: [
                             Text('${l10n.caughtOn} $dateText'),
@@ -393,14 +403,12 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
                               Icon(
                                 Icons.rss_feed,
                                 size: 16,
-                                color:
-                                    Theme.of(context).colorScheme.primary,
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                               const SizedBox(width: 4),
                               Text(
                                 l10n.sharedShort,
-                                style:
-                                    Theme.of(context).textTheme.bodySmall,
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
                           ],
@@ -412,8 +420,7 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) =>
-                          CatchViewScreen(catchRef: doc.reference),
+                      builder: (_) => CatchViewScreen(catchRef: doc.reference),
                     ),
                   );
                 },
