@@ -14,7 +14,7 @@ class CatchDetailsScreen extends StatelessWidget {
   final DocumentReference<Map<String, dynamic>> catchRef;
 
   Future<bool> _confirmDelete(BuildContext context) async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     final result = await showDialog<bool>(
       context: context,

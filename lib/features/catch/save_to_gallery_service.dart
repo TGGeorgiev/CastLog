@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
 import 'package:native_exif/native_exif.dart';
 
-import 'package:fishlog_app/l10n_gen/app_localizations.dart';
 
 enum SaveToGalleryResult {
   success,
@@ -38,7 +37,6 @@ class SaveToGalleryService {
     required String? photoUrl,
     required DateTime? takenAt,
   }) async {
-    final l10n = AppLocalizations.of(context)!;
     // l10n kept for consistency; this service returns enum results.
 
     final effectiveTakenAt = (takenAt ?? DateTime.now()).toLocal();
@@ -70,7 +68,9 @@ class SaveToGalleryService {
         return result;
       } catch (e) {
         final msg = e.toString().toLowerCase();
-        if (msg.contains('permission')) return SaveToGalleryResult.permissionDenied;
+        if (msg.contains('permission')) {
+          return SaveToGalleryResult.permissionDenied;
+        }
         return SaveToGalleryResult.failed;
       }
     }
@@ -81,7 +81,8 @@ class SaveToGalleryService {
 
     Directory? tmpDir;
     try {
-      final download = await _downloadToTempFile(url: url, fileNameBase: fileNameBase);
+      final download =
+          await _downloadToTempFile(url: url, fileNameBase: fileNameBase);
       tmpDir = download.tmpDir;
 
       await _writeDateTakenExif(
@@ -90,10 +91,11 @@ class SaveToGalleryService {
       );
 
       final bytes = await download.file.readAsBytes();
-      final ext = _guessExtFromContentType(download.contentType) ??
-          _guessExtFromPath(download.file.path) ??
-          _guessExtFromUrl(url) ??
-          '.jpg';
+
+      // ✅ Single source-of-truth:
+      // _downloadToTempFile already created the file with the correct extension,
+      // so take it from the actual file path (no dead code / analyzer warnings).
+      final ext = _guessExtFromPath(download.file.path);
 
       final result = await _saveBytesToGallery(
         bytes: bytes,
@@ -109,7 +111,9 @@ class SaveToGalleryService {
       return SaveToGalleryResult.photoUnavailableOffline;
     } catch (e) {
       final msg = e.toString().toLowerCase();
-      if (msg.contains('permission')) return SaveToGalleryResult.permissionDenied;
+      if (msg.contains('permission')) {
+        return SaveToGalleryResult.permissionDenied;
+      }
       return SaveToGalleryResult.failed;
     }
   }
@@ -133,7 +137,7 @@ class SaveToGalleryService {
 
   /// Writes EXIF date/time tags in a format Google Photos understands.
   ///
-  /// Uses native_exif API: Exif.fromPath(...), writeAttributes(...), close(). :contentReference[oaicite:1]{index=1}
+  /// Uses native_exif API: Exif.fromPath(...), writeAttributes(...), close().
   Future<void> _writeDateTakenExif({
     required String imagePath,
     required DateTime takenAtLocal,
@@ -277,14 +281,22 @@ class SaveToGalleryService {
       }
 
       final contentType = res.headers.value(HttpHeaders.contentTypeHeader);
-      final ext = _guessExtFromContentType(contentType) ?? _guessExtFromUrl(url) ?? '.jpg';
+
+      // Extension chosen here determines the temp file name.
+      final ext =
+          _guessExtFromContentType(contentType) ?? _guessExtFromUrl(url) ?? '.jpg';
 
       final file = File('${tmpDir.path}/$fileNameBase$ext');
 
-      final bytes = await _readAllBytes(res).timeout(const Duration(seconds: 25));
+      final bytes =
+          await _readAllBytes(res).timeout(const Duration(seconds: 25));
       await file.writeAsBytes(bytes, flush: true);
 
-      return _DownloadedTempFile(file: file, tmpDir: tmpDir, contentType: contentType);
+      return _DownloadedTempFile(
+        file: file,
+        tmpDir: tmpDir,
+        contentType: contentType,
+      );
     } finally {
       client.close(force: true);
     }

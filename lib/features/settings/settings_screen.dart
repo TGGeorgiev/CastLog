@@ -124,7 +124,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _logout() async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     final confirmed = await _confirmDialog(
       title: l10n.settingsLogoutTitle,
@@ -151,7 +151,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _editDisplayName(User user) async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     final uid = user.uid;
     final userDoc = await _loadUserDoc(uid);
@@ -243,15 +243,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  // ✅ Allow empty selection: feedDisplayGroups can be [].
-  // If missing (null), default to {'core'} for backward compatibility.
-  Future<Set<String>> _getFeedGroups(User user) async {
-    final doc = await _loadUserDoc(user.uid);
-    return _feedGroupsFromDoc(doc);
-  }
-
   Future<void> _setFeedGroups(User user, Set<String> groups) async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     final safe = groups.intersection({'core', 'tackle', 'meta'});
 
@@ -301,7 +294,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _showAbout() async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     await showDialog<void>(
       context: context,
@@ -321,7 +314,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _showPrivacy() async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     await showDialog<void>(
       context: context,
@@ -342,7 +335,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<String?> _promptPassword() async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     final controller = TextEditingController();
 
     return showDialog<String?>(
@@ -373,7 +366,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<bool> _reauthenticate(User user) async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     try {
       if (_isPasswordUser(user)) {
@@ -417,7 +410,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<bool> _confirmDeleteByTyping() async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     final controller = TextEditingController();
 
     final ok = await showDialog<bool>(
@@ -473,7 +466,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _deleteAccountAndData() async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     final user = _auth.currentUser;
     if (user == null) return;
 
@@ -543,7 +536,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _changeLanguage() async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     final controller = LocaleControllerScope.of(context);
 
     final currentCode = (controller.locale?.languageCode ??
@@ -598,7 +591,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   String _languageLabel(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     final code = LocaleControllerScope.of(context).locale?.languageCode ??
         Localizations.localeOf(context).languageCode;
     return (code == 'bg')
@@ -608,7 +601,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     final user = _auth.currentUser;
 
     return Scaffold(
