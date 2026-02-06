@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:exif/exif.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image/image.dart' as img;
 
 import 'package:fishlog_app/l10n_gen/app_localizations.dart';
 
@@ -75,8 +78,7 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
     }
   }
 
-  /// ✅ OPTION A: Feed is ordered by the moment a catch was shared (sharedAt),
-  /// not by createdAt (when the catch was created).
+  /// Feed is ordered by sharedAt.
   Query<Map<String, dynamic>> _baseQuery() {
     return _firestore
         .collection('catches')
@@ -129,7 +131,6 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
       _lastDoc = snap.docs.isNotEmpty ? snap.docs.last : null;
       _hasMore = snap.docs.length == _pageSize;
 
-      // ✅ Non-blocking: warm next scroll images
       _warmImagesForDocs(snap.docs);
 
       setState(() => _isInitialLoading = false);
@@ -160,7 +161,6 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
 
       if (!mounted) return;
 
-      // ✅ Non-blocking: warm next scroll images
       _warmImagesForDocs(snap.docs);
 
       setState(() {
@@ -195,7 +195,6 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
 
       if (!mounted) return;
 
-      // ✅ Non-blocking: warm next scroll images for this page
       _warmImagesForDocs(snap.docs);
 
       setState(() {
@@ -212,7 +211,7 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
   }
 
   void _applyError(Object e) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     setState(() {
       _errorUserMessage = l10n.errorGeneric;
       _errorDebugDetails = e.toString();
@@ -238,7 +237,6 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
     }
   }
 
-  // ✅ Stable Future per photo key
   Future<String?> _photoFutureFor(Map<String, dynamic> data) {
     final path = data['photoPath'];
     final url = data['photoUrl'];
@@ -252,11 +250,9 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
     return _photoFutureCache.putIfAbsent(key, () => _resolvePhotoUrl(data));
   }
 
-  // ✅ Public displayName source-of-truth: publicProfiles/{uid}.displayName
   Future<String> _authorNameFutureFor(Map<String, dynamic> data) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
-    // If catch already has authorName, use it (backwards compatible)
     final direct = (data['authorName'] ?? '').toString().trim();
     if (direct.isNotEmpty) return Future.value(direct);
 
@@ -265,11 +261,11 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
 
     return _authorNameFutureCache.putIfAbsent(uid, () async {
       try {
-        final snap = await _firestore.collection('publicProfiles').doc(uid).get();
+        final snap =
+            await _firestore.collection('publicProfiles').doc(uid).get();
         final name = (snap.data()?['displayName'] ?? '').toString().trim();
         if (name.isNotEmpty) return name;
 
-        // Fallback for current user auth cache (rare)
         final current = FirebaseAuth.instance.currentUser;
         if (current != null && current.uid == uid) {
           final authName = (current.displayName ?? '').toString().trim();
@@ -295,9 +291,6 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
     });
   }
 
-  // ✅ Per-catch visibility groups (what OTHERS see), stored on the catch doc.
-  // Allow empty list (all unchecked).
-  // Missing field => default core for backward compatibility.
   Set<String> _parseVisibilityGroups(dynamic raw) {
     if (raw is List) {
       return raw
@@ -310,7 +303,7 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -328,7 +321,7 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
   }
 
   Widget _buildBody(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     if (_isInitialLoading) {
       return const Center(child: CircularProgressIndicator());
@@ -392,7 +385,6 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
       onRefresh: _refresh,
       child: ListView.builder(
         controller: _scrollController,
-        // ✅ Helps reduce "white flashes" on fast scroll; adjust if needed
         cacheExtent: 1400,
         itemCount: _items.length + 1,
         itemBuilder: (context, index) {
@@ -433,6 +425,21 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
   }
 }
 
+class _OrientedImageData {
+  const _OrientedImageData({
+    required this.bytes,
+    required this.width,
+    required this.height,
+  });
+
+  final Uint8List bytes;
+  final int width;
+  final int height;
+
+  double get aspectRatio =>
+      (width > 0 && height > 0) ? (width / height) : (4 / 3);
+}
+
 class _FeedCatchCard extends StatelessWidget {
   const _FeedCatchCard({
     super.key,
@@ -452,6 +459,114 @@ class _FeedCatchCard extends StatelessWidget {
   final Future<String?> photoFuture;
   final Future<String> authorNameFuture;
   final String Function(dynamic) formatDate;
+
+  static final Map<String, Future<_OrientedImageData>> _orientedImageFutureCache =
+      {};
+
+  Future<_OrientedImageData> _orientedImageFuture(String url) {
+    return _orientedImageFutureCache.putIfAbsent(url, () async {
+      final byteData = await NetworkAssetBundle(Uri.parse(url)).load(url);
+      final originalBytes = byteData.buffer.asUint8List();
+
+      final decoded = img.decodeImage(originalBytes);
+      if (decoded == null) {
+        return _OrientedImageData(bytes: originalBytes, width: 4, height: 3);
+      }
+
+      try {
+        return await _applyExifOrientation(decoded, originalBytes);
+      } catch (_) {
+        return _OrientedImageData(
+          bytes: originalBytes,
+          width: decoded.width,
+          height: decoded.height,
+        );
+      }
+    });
+  }
+
+  Future<_OrientedImageData> _applyExifOrientation(
+    img.Image decoded,
+    Uint8List originalBytes,
+  ) async {
+    final exif = await readExifFromBytes(originalBytes);
+
+    final tag = exif['Image Orientation'] ?? exif['Orientation'];
+    if (tag == null) {
+      return _OrientedImageData(
+        bytes: originalBytes,
+        width: decoded.width,
+        height: decoded.height,
+      );
+    }
+
+    final raw = tag.printable.toString().toLowerCase();
+
+    int? orientation;
+
+    // Numeric common case
+    final numOnly = RegExp(r'^\d+$').hasMatch(raw) ? int.tryParse(raw) : null;
+    if (numOnly != null) {
+      orientation = numOnly;
+    } else {
+      // Text common cases from exif libs:
+      // 6 = right-top (rotate 90 CW), 8 = left-bottom (rotate 270 CW), 3 = bottom-right (180)
+      if (raw.contains('right-top') || (raw.contains('90') && raw.contains('cw'))) {
+        orientation = 6;
+      } else if (raw.contains('left-bottom') ||
+          (raw.contains('90') && (raw.contains('ccw') || raw.contains('acw')))) {
+        orientation = 8;
+      } else if (raw.contains('bottom-right') || raw.contains('180')) {
+        orientation = 3;
+      } else if (raw.contains('normal')) {
+        orientation = 1;
+      }
+    }
+
+    if (orientation == null || orientation == 1) {
+      return _OrientedImageData(
+        bytes: originalBytes,
+        width: decoded.width,
+        height: decoded.height,
+      );
+    }
+
+    img.Image rotated = decoded;
+    if (orientation == 3) {
+      rotated = img.copyRotate(decoded, angle: 180);
+    } else if (orientation == 6) {
+      rotated = img.copyRotate(decoded, angle: 90);
+    } else if (orientation == 8) {
+      rotated = img.copyRotate(decoded, angle: -90);
+    } else {
+      return _OrientedImageData(
+        bytes: originalBytes,
+        width: decoded.width,
+        height: decoded.height,
+      );
+    }
+
+    final out = img.encodeJpg(rotated, quality: 92);
+    return _OrientedImageData(
+      bytes: Uint8List.fromList(out),
+      width: rotated.width,
+      height: rotated.height,
+    );
+  }
+
+  void _openFullscreen(BuildContext context, String url) {
+    Navigator.of(context).push(
+      PageRouteBuilder(
+        opaque: true,
+        pageBuilder: (_, __, ___) => _FullscreenPhotoViewer(
+          heroTag: 'feedPhoto:$url',
+          imageFuture: _orientedImageFuture(url),
+        ),
+        transitionsBuilder: (_, anim, __, child) =>
+            FadeTransition(opacity: anim, child: child),
+      ),
+    );
+  }
 
   String? _formatKg(dynamic v) {
     if (v is num) {
@@ -536,51 +651,96 @@ class _FeedCatchCard extends StatelessWidget {
     );
   }
 
-  Widget _buildNetworkPhoto(
-    BuildContext context, {
-    required String url,
-  }) {
-    // We know the box is 4/3; decode close to what we actually display.
-    return AspectRatio(
-      aspectRatio: 4 / 3,
-      child: LayoutBuilder(
-        builder: (context, c) {
-          final dpr = MediaQuery.of(context).devicePixelRatio;
-          final cw = (c.maxWidth * dpr).round();
-          final ch = ((c.maxWidth * (3 / 4)) * dpr).round();
+  // ✅ FEED PHOTO RULESET (matching your latest feedback):
+  // - Max photo box height = 60% of screen.
+  // - Portrait: ALWAYS fill width (fitWidth), and if too tall -> crop TOP/BOTTOM.
+  //            (No “smaller photo with side bars” in feed for phone portraits.)
+  // - Landscape: fitWidth normally (adaptive height),
+  //             if too tall -> clamp and fitHeight (crop LEFT/RIGHT only).
+  // - Background is black and we never distort.
+  Widget _buildFeedPhoto(BuildContext context, {required String url}) {
+    final maxPhotoHeight = MediaQuery.of(context).size.height * 0.60;
 
-          return Image.network(
-            url,
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
-            cacheWidth: cw > 0 ? cw : null,
-            cacheHeight: ch > 0 ? ch : null,
-            filterQuality: FilterQuality.low,
-            loadingBuilder: (context, child, progress) {
-              if (progress == null) return child;
+    return LayoutBuilder(
+      builder: (context, c) {
+        final boxW = c.maxWidth;
+        final dpr = MediaQuery.of(context).devicePixelRatio;
+
+        return FutureBuilder<_OrientedImageData>(
+          future: _orientedImageFuture(url),
+          builder: (context, snap) {
+            if (snap.connectionState == ConnectionState.waiting) {
               return _photoSkeleton();
-            },
-            errorBuilder: (_, __, ___) => AspectRatio(
-              aspectRatio: 4 / 3,
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Icon(Icons.broken_image),
-                    SizedBox(height: 6),
-                  ],
+            }
+            final data = snap.data;
+            if (data == null) return const Center(child: Icon(Icons.broken_image));
+
+            final aspect = data.aspectRatio; // w/h
+            final isPortrait = aspect < 1.0;
+
+            final naturalHFitW = boxW / aspect;
+
+            final bool clamped = naturalHFitW > maxPhotoHeight;
+            final double boxH = clamped ? maxPhotoHeight : naturalHFitW;
+
+            // FIT decision:
+            // - Portrait: always fitWidth (crop top/bottom if clamped)
+            // - Landscape: if clamped use fitHeight (crop left/right), else fitWidth
+            final BoxFit fit;
+            if (isPortrait) {
+              fit = BoxFit.fitWidth;
+            } else {
+              fit = clamped ? BoxFit.fitHeight : BoxFit.fitWidth;
+            }
+
+            final cw = (boxW * dpr).round();
+            final ch = (boxH * dpr).round();
+
+            // Fixed-size child -> FittedBox scaling is deterministic.
+            final child = SizedBox(
+              width: data.width.toDouble(),
+              height: data.height.toDouble(),
+              child: Image.memory(
+                data.bytes,
+                fit: BoxFit.fill, // scaling is controlled by FittedBox
+                gaplessPlayback: true,
+                cacheWidth: cw > 0 ? cw : null,
+                cacheHeight: ch > 0 ? ch : null,
+                filterQuality: FilterQuality.low,
+              ),
+            );
+
+            final fitted = FittedBox(
+              fit: fit,
+              alignment: Alignment.center,
+              child: child,
+            );
+
+            return SizedBox(
+              width: double.infinity,
+              height: boxH,
+              child: Material(
+                color: Colors.black,
+                child: InkWell(
+                  onTap: () => _openFullscreen(context, url),
+                  child: ClipRect(
+                    child: Hero(
+                      tag: 'feedPhoto:$url',
+                      child: Center(child: fitted),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          );
-        },
-      ),
+            );
+          },
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     final showCore = visibilityGroups.contains('core');
     final showTackle = visibilityGroups.contains('tackle');
@@ -617,107 +777,125 @@ class _FeedCatchCard extends StatelessWidget {
         elevation: elevation,
         shape: RoundedRectangleBorder(borderRadius: radius),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: canExpand ? onToggle : null,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-                child: FutureBuilder<String>(
-                  future: authorNameFuture,
-                  builder: (context, snap) {
-                    final authorName =
-                        (snap.data ?? '').toString().trim().isNotEmpty
-                            ? snap.data!.toString().trim()
-                            : l10n.defaultDisplayNamePrefix;
-
-                    return Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 16,
-                          child: Text(_initials(authorName)),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            authorName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        if (canExpand)
-                          Opacity(
-                            opacity: 0.65,
-                            child: Icon(
-                              expanded
-                                  ? Icons.keyboard_arrow_up
-                                  : Icons.keyboard_arrow_down,
-                              size: 22,
-                            ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-              FutureBuilder<String?>(
-                future: photoFuture,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // ✅ Header is NOT tappable
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+              child: FutureBuilder<String>(
+                future: authorNameFuture,
                 builder: (context, snap) {
-                  if (snap.connectionState == ConnectionState.waiting) {
-                    return _photoSkeleton();
-                  }
-                  final url = snap.data;
-                  if (url == null) {
-                    return AspectRatio(
-                      aspectRatio: 4 / 3,
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.image_not_supported),
-                            const SizedBox(height: 6),
-                            Text(l10n.photoUnavailable),
-                          ],
+                  final authorName =
+                      (snap.data ?? '').toString().trim().isNotEmpty
+                          ? snap.data!.toString().trim()
+                          : l10n.defaultDisplayNamePrefix;
+
+                  return Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 16,
+                        child: Text(_initials(authorName)),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          authorName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall,
                         ),
                       ),
-                    );
-                  }
-
-                  return _buildNetworkPhoto(context, url: url);
+                    ],
+                  );
                 },
               ),
-              if (showCore || showMeta)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (showCore) Text(species, style: titleStyle),
-                      _buildDetailChips(context, l10n),
-                    ],
+            ),
+
+            // ✅ Photo tap opens fullscreen
+            FutureBuilder<String?>(
+              future: photoFuture,
+              builder: (context, snap) {
+                if (snap.connectionState == ConnectionState.waiting) {
+                  return _photoSkeleton();
+                }
+                final url = snap.data;
+                if (url == null) {
+                  return AspectRatio(
+                    aspectRatio: 4 / 3,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.image_not_supported),
+                          const SizedBox(height: 6),
+                          Text(l10n.photoUnavailable),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                return _buildFeedPhoto(context, url: url);
+              },
+            ),
+
+            // ✅ Everything below photo is tappable for expand/collapse.
+            // Chevron is on the right next to title.
+            if (showCore || showMeta)
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: canExpand ? onToggle : null,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: showCore
+                                  ? Text(species, style: titleStyle)
+                                  : const SizedBox.shrink(),
+                            ),
+                            if (canExpand)
+                              Opacity(
+                                opacity: 0.70,
+                                child: Icon(
+                                  expanded
+                                      ? Icons.keyboard_arrow_up
+                                      : Icons.keyboard_arrow_down,
+                                  size: 26,
+                                ),
+                              ),
+                          ],
+                        ),
+                        _buildDetailChips(context, l10n),
+                      ],
+                    ),
                   ),
                 ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.topCenter,
-                child: (expanded && canExpand)
-                    ? _ExpandedDetails(
-                        showTackle: showTackle,
-                        showMeta: showMeta,
-                        rig: rig,
-                        groundbait: groundbait,
-                        bait: bait,
-                        date: date,
-                        location: location,
-                      )
-                    : const SizedBox.shrink(),
               ),
-            ],
-          ),
+
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: (expanded && canExpand)
+                  ? _ExpandedDetails(
+                      showTackle: showTackle,
+                      showMeta: showMeta,
+                      rig: rig,
+                      groundbait: groundbait,
+                      bait: bait,
+                      date: date,
+                      location: location,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ],
         ),
       ),
     );
@@ -746,15 +924,13 @@ class _ExpandedDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     final hasAnyRow = (showTackle &&
             (rig.isNotEmpty || groundbait.isNotEmpty || bait.isNotEmpty)) ||
         (showMeta && (date.isNotEmpty || location.isNotEmpty));
 
-    if (!hasAnyRow) {
-      return const SizedBox.shrink();
-    }
+    if (!hasAnyRow) return const SizedBox.shrink();
 
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -811,6 +987,60 @@ class _DetailRow extends StatelessWidget {
           child: Text(value, style: theme.textTheme.bodyMedium),
         ),
       ],
+    );
+  }
+}
+
+class _FullscreenPhotoViewer extends StatelessWidget {
+  const _FullscreenPhotoViewer({
+    required this.heroTag,
+    required this.imageFuture,
+  });
+
+  final String heroTag;
+  final Future<_OrientedImageData> imageFuture;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Center(
+              child: FutureBuilder<_OrientedImageData>(
+                future: imageFuture,
+                builder: (context, snap) {
+                  if (snap.connectionState == ConnectionState.waiting) {
+                    return const CircularProgressIndicator();
+                  }
+                  final data = snap.data;
+                  if (data == null) {
+                    return const Icon(Icons.broken_image, color: Colors.white);
+                  }
+
+                  return Hero(
+                    tag: heroTag,
+                    child: Image.memory(
+                      data.bytes,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.low,
+                    ),
+                  );
+                },
+              ),
+            ),
+            Align(
+              alignment: Alignment.topLeft,
+              child: IconButton(
+                icon: const Icon(Icons.close, color: Colors.white),
+                onPressed: () => Navigator.of(context).pop(),
+                tooltip: 'Close',
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
