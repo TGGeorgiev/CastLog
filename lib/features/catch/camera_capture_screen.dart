@@ -4,6 +4,8 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:image/image.dart' as img;
+import 'package:path_provider/path_provider.dart';
 
 import 'package:fishlog_app/l10n_gen/app_localizations.dart';
 
@@ -22,6 +24,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
 
   bool _initializing = true;
   bool _takingPhoto = false;
+  bool _processing = false; // New: for showing processing state
 
   FlashMode _flashMode = FlashMode.off;
   int _cameraIndex = 0;
@@ -79,13 +82,8 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
     await ctrl.initialize();
     await ctrl.setFlashMode(_flashMode);
 
-    // ✅ Critical: Force captured JPEG to be portrait-upright (no EXIF reliance, no guessing)
-    try {
-      await ctrl.lockCaptureOrientation(DeviceOrientation.portraitUp);
-    } catch (_) {
-      // Some devices may not support it; preview will still work but might rotate.
-      // (If this happens, tell me your device model and Android version.)
-    }
+    // Note: We DON'T rely on lockCaptureOrientation to fix pixels.
+    // Instead, we'll rotate pixels manually after capture based on device orientation.
 
     if (!mounted) return;
     setState(() => _initializing = false);
@@ -115,28 +113,157 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
     await _startController(_cameras[_cameraIndex]);
   }
 
+  /// ✅ THE KEY METHOD: Rotate pixels to be upright based on device orientation at capture time
+  Future<String> _normalizeImageOrientation(String rawImagePath, DeviceOrientation captureOrientation) async {
+    // Camera sensors are typically mounted in landscape.
+    // We need to rotate the pixels based on how the phone was held at capture time.
+    
+    int rotationDegrees = 0;
+    final isBackCamera = _cameras[_cameraIndex].lensDirection == CameraLensDirection.back;
+    
+    print('🔄 Starting normalization...');
+    print('🔄 Capture orientation: $captureOrientation');
+    print('🔄 Is back camera: $isBackCamera');
+    
+    // Key insight: We need to know the SPECIFIC orientation (up/down/left/right)
+    // MediaQuery.orientation only tells us portrait vs landscape, which is not enough!
+    
+    if (isBackCamera) {
+      // Back camera rotation mapping (most common Android camera sensor orientation)
+      switch (captureOrientation) {
+        case DeviceOrientation.portraitUp:
+          rotationDegrees = 90;  // Normal portrait: rotate 90° clockwise
+          break;
+        case DeviceOrientation.portraitDown:
+          rotationDegrees = 270; // Upside down portrait: rotate 270° clockwise
+          break;
+        case DeviceOrientation.landscapeLeft:
+          rotationDegrees = 0;   // Home button on right: no rotation needed
+          break;
+        case DeviceOrientation.landscapeRight:
+          rotationDegrees = 180; // Home button on left: rotate 180°
+          break;
+      }
+    } else {
+      // Front camera (selfie) - mirrored, different rotation mapping
+      switch (captureOrientation) {
+        case DeviceOrientation.portraitUp:
+          rotationDegrees = 270; // Normal portrait selfie
+          break;
+        case DeviceOrientation.portraitDown:
+          rotationDegrees = 90;  // Upside down portrait selfie
+          break;
+        case DeviceOrientation.landscapeLeft:
+          rotationDegrees = 180; // Home button on right
+          break;
+        case DeviceOrientation.landscapeRight:
+          rotationDegrees = 0;   // Home button on left
+          break;
+      }
+    }
+
+    print('🔄 Calculated rotation: $rotationDegrees degrees');
+
+    // Load image
+    final bytes = await File(rawImagePath).readAsBytes();
+    img.Image? image = img.decodeImage(bytes);
+    
+    if (image == null) {
+      print('❌ Failed to decode image');
+      return rawImagePath; // Failed to decode, return original
+    }
+
+    print('🔄 Original image size: ${image.width}x${image.height}');
+
+    // Rotate pixels if needed
+    if (rotationDegrees == 90) {
+      image = img.copyRotate(image, angle: 90);
+      print('✅ Rotated 90° clockwise');
+    } else if (rotationDegrees == 180) {
+      image = img.copyRotate(image, angle: 180);
+      print('✅ Rotated 180°');
+    } else if (rotationDegrees == 270) {
+      image = img.copyRotate(image, angle: 270);
+      print('✅ Rotated 270° clockwise');
+    } else {
+      print('✅ No rotation needed');
+    }
+
+    print('🔄 Final image size: ${image.width}x${image.height}');
+
+    // Save normalized image to temp directory
+    final tempDir = await getTemporaryDirectory();
+    final normalizedPath = '${tempDir.path}/normalized_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    final normalizedFile = File(normalizedPath);
+    
+    // Encode as JPEG with good quality
+    final encodedBytes = img.encodeJpg(image, quality: 92);
+    await normalizedFile.writeAsBytes(encodedBytes);
+
+    print('✅ Saved normalized image: $normalizedPath');
+
+    // Clean up original raw image
+    try {
+      await File(rawImagePath).delete();
+    } catch (_) {
+      // Ignore cleanup errors
+    }
+
+    return normalizedPath;
+  }
+
   Future<void> _takePhoto() async {
     final l10n = AppLocalizations.of(context)!;
 
     final ctrl = _controller;
     if (ctrl == null || !ctrl.value.isInitialized) return;
-    if (_takingPhoto) return;
+    if (_takingPhoto || _processing) return;
 
     try {
       setState(() => _takingPhoto = true);
 
-      final file = await ctrl.takePicture();
+      // ✅ CRITICAL: Capture the EXACT device orientation at this moment
+      final captureOrientation = ctrl.value.deviceOrientation;
+      
+      // DEBUG: Print what we're getting
+      print('📱 Camera device orientation: $captureOrientation');
+      print('📱 Is back camera: ${_cameras[_cameraIndex].lensDirection == CameraLensDirection.back}');
+      print('📱 Sensor orientation: ${_cameras[_cameraIndex].sensorOrientation}');
+
+      // 1) Capture raw image from camera
+      final rawFile = await ctrl.takePicture();
+      if (!mounted) return;
+      
+      print('📷 Raw image path: ${rawFile.path}');
+
+      // 2) Show processing indicator
+      setState(() {
+        _takingPhoto = false;
+        _processing = true;
+      });
+
+      // 3) ✅ CRITICAL: Normalize pixel orientation based on CAPTURED orientation
+      final normalizedPath = await _normalizeImageOrientation(
+        rawFile.path,
+        captureOrientation,
+      );
       if (!mounted) return;
 
-      // ✅ Go to preview mode (do NOT pop yet)
-      setState(() => _capturedPath = file.path);
-    } catch (_) {
+      // 4) Go to preview mode with the NORMALIZED image
+      setState(() {
+        _capturedPath = normalizedPath;
+        _processing = false;
+      });
+    } catch (e) {
+      print('❌ Error taking photo: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l10n.cameraTakePhotoFailed)),
       );
-    } finally {
-      if (mounted) setState(() => _takingPhoto = false);
+      setState(() {
+        _takingPhoto = false;
+        _processing = false;
+      });
     }
   }
 
@@ -162,6 +289,13 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
   }
 
   void _retake() {
+    // Clean up the normalized image
+    final path = _capturedPath;
+    if (path != null && path.isNotEmpty) {
+      try {
+        File(path).delete();
+      } catch (_) {}
+    }
     setState(() => _capturedPath = null);
   }
 
@@ -173,11 +307,16 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
 
   @override
   void dispose() {
-    // Best-effort unlock (no await in dispose)
-    try {
-      _controller?.unlockCaptureOrientation();
-    } catch (_) {}
     _controller?.dispose();
+    
+    // Clean up any captured image if user backs out
+    final path = _capturedPath;
+    if (path != null && path.isNotEmpty) {
+      try {
+        File(path).delete();
+      } catch (_) {}
+    }
+    
     super.dispose();
   }
 
@@ -187,14 +326,14 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
 
     return Stack(
       children: [
-        // ✅ Phase 2: FULL IMAGE + contain + black bars
+        // ✅ Phase 2: FULL IMAGE + contain + black bars (NO CROP)
         Positioned.fill(
           child: ColoredBox(
             color: Colors.black,
             child: Center(
               child: Image.file(
                 File(path),
-                fit: BoxFit.contain, // ✅ no crop, letterbox
+                fit: BoxFit.contain, // ✅ No crop, shows full image with letterboxing
               ),
             ),
           ),
@@ -278,7 +417,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
 
     return Stack(
       children: [
-        // Phase 1: camera preview (cover/cropped allowed)
+        // Phase 1: camera preview (cover/cropped is fine for live view)
         Positioned.fill(
           child: FittedBox(
             fit: BoxFit.cover,
@@ -289,6 +428,27 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
             ),
           ),
         ),
+
+        // Processing overlay
+        if (_processing)
+          Positioned.fill(
+            child: Container(
+              color: Colors.black54,
+              child: const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(color: Colors.white),
+                    SizedBox(height: 16),
+                    Text(
+                      'Processing...',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
 
         // Top controls
         Positioned(
@@ -340,14 +500,16 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                 ),
 
                 GestureDetector(
-                  onTap: _takingPhoto ? null : _takePhoto,
+                  onTap: (_takingPhoto || _processing) ? null : _takePhoto,
                   child: Container(
                     width: 78,
                     height: 78,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 5),
-                      color: _takingPhoto ? Colors.white24 : Colors.transparent,
+                      color: (_takingPhoto || _processing) 
+                          ? Colors.white24 
+                          : Colors.transparent,
                     ),
                   ),
                 ),
