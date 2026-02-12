@@ -17,7 +17,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   final EmailAuthService _emailAuth = EmailAuthService();
 
   Future<void> _resend() async {
-  final l10n = AppLocalizations.of(context)!;
+  final l10n = AppLocalizations.of(context);
 
   // ✅ Immediate feedback + prevent queue
   ScaffoldMessenger.of(context)
@@ -57,7 +57,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
 }
 
 Future<void> _checkAgain() async {
-  final l10n = AppLocalizations.of(context)!;
+  final l10n = AppLocalizations.of(context);
 
   // ✅ Immediate feedback + prevent queue
   ScaffoldMessenger.of(context)
@@ -104,7 +104,7 @@ Future<void> _checkAgain() async {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     final user = FirebaseAuth.instance.currentUser;
 
     return WillPopScope(

@@ -1,3 +1,4 @@
+// my_catches_screen.dart
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -82,7 +83,7 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
   }
 
   Future<void> _retryUploads() async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     if (_retrying) return;
     setState(() => _retrying = true);
@@ -186,7 +187,6 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
     );
   }
 
-  // ✅ Suggestion #2: show details as small chips instead of long text line
   Widget _buildDetailChips(AppLocalizations l10n, Map<String, dynamic> data) {
     final weight = data['weightKg'];
     final length = data['lengthCm'];
@@ -238,7 +238,7 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
   }
 
   Widget _emptyState(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     return Center(
       child: Padding(
@@ -267,7 +267,7 @@ class _MyCatchesScreenState extends State<MyCatchesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     final user = FirebaseAuth.instance.currentUser!;
     final query = _buildQuery(user.uid);

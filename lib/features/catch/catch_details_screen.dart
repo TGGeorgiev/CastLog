@@ -37,7 +37,7 @@ class CatchDetailsScreen extends StatelessWidget {
   }
 
   String _fmtTs(BuildContext context, dynamic ts) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     if (ts is Timestamp) {
       return ts.toDate().toLocal().toString().split('.').first;
@@ -47,7 +47,7 @@ class CatchDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: catchRef.snapshots(),

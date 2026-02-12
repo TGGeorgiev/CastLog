@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:fishlog_app/l10n_gen/app_localizations.dart';
@@ -77,6 +78,14 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
     _controller = ctrl;
     await ctrl.initialize();
     await ctrl.setFlashMode(_flashMode);
+
+    // ✅ Critical: Force captured JPEG to be portrait-upright (no EXIF reliance, no guessing)
+    try {
+      await ctrl.lockCaptureOrientation(DeviceOrientation.portraitUp);
+    } catch (_) {
+      // Some devices may not support it; preview will still work but might rotate.
+      // (If this happens, tell me your device model and Android version.)
+    }
 
     if (!mounted) return;
     setState(() => _initializing = false);
@@ -164,6 +173,10 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
 
   @override
   void dispose() {
+    // Best-effort unlock (no await in dispose)
+    try {
+      _controller?.unlockCaptureOrientation();
+    } catch (_) {}
     _controller?.dispose();
     super.dispose();
   }
@@ -174,10 +187,16 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
 
     return Stack(
       children: [
+        // ✅ Phase 2: FULL IMAGE + contain + black bars
         Positioned.fill(
-          child: Image.file(
-            File(path),
-            fit: BoxFit.cover,
+          child: ColoredBox(
+            color: Colors.black,
+            child: Center(
+              child: Image.file(
+                File(path),
+                fit: BoxFit.contain, // ✅ no crop, letterbox
+              ),
+            ),
           ),
         ),
 
@@ -259,7 +278,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
 
     return Stack(
       children: [
-        // Camera preview
+        // Phase 1: camera preview (cover/cropped allowed)
         Positioned.fill(
           child: FittedBox(
             fit: BoxFit.cover,
@@ -314,14 +333,12 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                // ✅ No thumbnail, just gallery button
                 IconButton(
                   onPressed: _pickFromGallery,
                   icon: const Icon(Icons.photo_library, color: Colors.white),
                   iconSize: 34,
                 ),
 
-                // Capture button
                 GestureDetector(
                   onTap: _takingPhoto ? null : _takePhoto,
                   child: Container(
@@ -330,14 +347,11 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 5),
-                      color: _takingPhoto
-                          ? Colors.white24
-                          : Colors.transparent,
+                      color: _takingPhoto ? Colors.white24 : Colors.transparent,
                     ),
                   ),
                 ),
 
-                // Spacer to balance layout
                 const SizedBox(width: 54, height: 54),
               ],
             ),

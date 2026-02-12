@@ -29,10 +29,11 @@ dependencies:
   shared_preferences: ^2.3.2
   image_gallery_saver_plus: ^4.0.1
 
+  exif: ^3.3.0
+
   permission_handler: ^11.3.1
   native_exif: ^0.7.0
 
-  exif: ^3.1.4
   image: ^4.2.0
 
 

@@ -520,7 +520,7 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: widget.catchRef.snapshots(),

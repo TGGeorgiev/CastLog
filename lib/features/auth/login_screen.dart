@@ -95,7 +95,7 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   Future<void> _signInWithGoogle() async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     setState(() {
       _loading = true;
@@ -120,7 +120,7 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   Future<void> _submitEmail() async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     final email = _emailCtrl.text.trim();
     final password = _passwordCtrl.text;
@@ -224,7 +224,7 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
       appBar: AppBar(

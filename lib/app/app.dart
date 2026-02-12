@@ -118,7 +118,7 @@ class _ProfileInitializerState extends State<_ProfileInitializer> {
       }
 
       // Case 2: Firestore missing → generate, write to BOTH
-      final l10n = AppLocalizations.of(context)!;
+      final l10n = AppLocalizations.of(context);
 
       final prefix = l10n.defaultDisplayNamePrefix;
       final digits = _stable4DigitsFromUid(uid);

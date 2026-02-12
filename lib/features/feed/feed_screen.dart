@@ -504,13 +504,10 @@ class _FeedCatchCard extends StatelessWidget {
 
     int? orientation;
 
-    // Numeric common case
     final numOnly = RegExp(r'^\d+$').hasMatch(raw) ? int.tryParse(raw) : null;
     if (numOnly != null) {
       orientation = numOnly;
     } else {
-      // Text common cases from exif libs:
-      // 6 = right-top (rotate 90 CW), 8 = left-bottom (rotate 270 CW), 3 = bottom-right (180)
       if (raw.contains('right-top') || (raw.contains('90') && raw.contains('cw'))) {
         orientation = 6;
       } else if (raw.contains('left-bottom') ||
@@ -651,15 +648,14 @@ class _FeedCatchCard extends StatelessWidget {
     );
   }
 
-  // ✅ FEED PHOTO RULESET (matching your latest feedback):
-  // - Max photo box height = 60% of screen.
-  // - Portrait: ALWAYS fill width (fitWidth), and if too tall -> crop TOP/BOTTOM.
-  //            (No “smaller photo with side bars” in feed for phone portraits.)
-  // - Landscape: fitWidth normally (adaptive height),
-  //             if too tall -> clamp and fitHeight (crop LEFT/RIGHT only).
-  // - Background is black and we never distort.
+  // ✅ FEED RULESET (per your last message):
+  // - FEED: width MUST be filled by the photo (no side bars for portrait in feed).
+  // - Never stretch (keep natural aspect ratio).
+  // - Max photo height = 60% of screen.
+  // - Portrait: fitWidth always; if too tall => crop TOP/BOTTOM.
+  // - Landscape: fitWidth normally; if clamped => fitHeight (crop LEFT/RIGHT).
   Widget _buildFeedPhoto(BuildContext context, {required String url}) {
-    final maxPhotoHeight = MediaQuery.of(context).size.height * 0.60;
+    final maxPhotoHeight = MediaQuery.of(context).size.height * 0.50;
 
     return LayoutBuilder(
       builder: (context, c) {
@@ -673,19 +669,20 @@ class _FeedCatchCard extends StatelessWidget {
               return _photoSkeleton();
             }
             final data = snap.data;
-            if (data == null) return const Center(child: Icon(Icons.broken_image));
+            if (data == null) {
+              return const SizedBox(
+                height: 220,
+                child: Center(child: Icon(Icons.broken_image)),
+              );
+            }
 
             final aspect = data.aspectRatio; // w/h
             final isPortrait = aspect < 1.0;
 
             final naturalHFitW = boxW / aspect;
-
             final bool clamped = naturalHFitW > maxPhotoHeight;
             final double boxH = clamped ? maxPhotoHeight : naturalHFitW;
 
-            // FIT decision:
-            // - Portrait: always fitWidth (crop top/bottom if clamped)
-            // - Landscape: if clamped use fitHeight (crop left/right), else fitWidth
             final BoxFit fit;
             if (isPortrait) {
               fit = BoxFit.fitWidth;
@@ -696,8 +693,8 @@ class _FeedCatchCard extends StatelessWidget {
             final cw = (boxW * dpr).round();
             final ch = (boxH * dpr).round();
 
-            // Fixed-size child -> FittedBox scaling is deterministic.
-            final child = SizedBox(
+            // Intrinsic-size child (real image size). FittedBox will scale it.
+            final imageChild = SizedBox(
               width: data.width.toDouble(),
               height: data.height.toDouble(),
               child: Image.memory(
@@ -710,12 +707,6 @@ class _FeedCatchCard extends StatelessWidget {
               ),
             );
 
-            final fitted = FittedBox(
-              fit: fit,
-              alignment: Alignment.center,
-              child: child,
-            );
-
             return SizedBox(
               width: double.infinity,
               height: boxH,
@@ -726,7 +717,14 @@ class _FeedCatchCard extends StatelessWidget {
                   child: ClipRect(
                     child: Hero(
                       tag: 'feedPhoto:$url',
-                      child: Center(child: fitted),
+                      // ✅ IMPORTANT: give tight constraints so FittedBox actually scales to fill width.
+                      child: SizedBox.expand(
+                        child: FittedBox(
+                          fit: fit,
+                          alignment: Alignment.center,
+                          child: imageChild,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -1021,10 +1019,19 @@ class _FullscreenPhotoViewer extends StatelessWidget {
 
                   return Hero(
                     tag: heroTag,
-                    child: Image.memory(
-                      data.bytes,
-                      fit: BoxFit.contain,
-                      filterQuality: FilterQuality.low,
+                    // ✅ Pinch to zoom + pan
+                    child: InteractiveViewer(
+                      minScale: 1.0,
+                      maxScale: 4.0,
+                      panEnabled: true,
+                      scaleEnabled: true,
+                      // keeps zooming centered and feels natural
+                      boundaryMargin: const EdgeInsets.all(80),
+                      child: Image.memory(
+                        data.bytes,
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.low,
+                      ),
                     ),
                   );
                 },
