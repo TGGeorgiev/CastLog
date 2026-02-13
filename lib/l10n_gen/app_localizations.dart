@@ -1267,6 +1267,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose'**
   String get commonChoose;
+
+  /// No description provided for @settingsThemeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get settingsThemeTitle;
+
+  /// No description provided for @settingsThemeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get settingsThemeLight;
+
+  /// No description provided for @settingsThemeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get settingsThemeDark;
+
+  /// No description provided for @settingsThemeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get settingsThemeSystem;
+
+  /// No description provided for @viewGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid'**
+  String get viewGrid;
+
+  /// No description provided for @viewList.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get viewList;
+
+  /// No description provided for @emptyStateTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap + to add your first catch!'**
+  String get emptyStateTip;
+
+  /// No description provided for @quickFillTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Fill'**
+  String get quickFillTitle;
+
+  /// No description provided for @quickFillSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently used values'**
+  String get quickFillSubtitle;
+
+  /// No description provided for @recentlyUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently used'**
+  String get recentlyUsed;
 }
 
 class _AppLocalizationsDelegate

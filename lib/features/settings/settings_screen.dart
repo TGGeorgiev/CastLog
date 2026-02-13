@@ -3,9 +3,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fishlog_app/l10n_gen/app_localizations.dart';
 import 'package:fishlog_app/app/locale_controller.dart';
+import 'package:fishlog_app/app/app.dart';
 
 class _SettingsData {
   const _SettingsData({
@@ -599,6 +601,72 @@ class _SettingsScreenState extends State<SettingsScreen> {
         : l10n.settingsLanguageEnglish;
   }
 
+  String _themeModeLabel(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final brightness = Theme.of(context).brightness;
+    
+    return brightness == Brightness.dark
+        ? l10n.settingsThemeDark
+        : l10n.settingsThemeLight;
+  }
+
+  Future<String> _getThemeModeLabel(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final prefs = await SharedPreferences.getInstance();
+    final mode = prefs.getString('themeMode') ?? 'system';
+    
+    switch (mode) {
+      case 'light':
+        return l10n.settingsThemeLight;
+      case 'dark':
+        return l10n.settingsThemeDark;
+      default:
+        return l10n.settingsThemeSystem;
+    }
+  }
+
+  Future<void> _changeTheme() async {
+    final l10n = AppLocalizations.of(context);
+    final provider = context.findAncestorWidgetOfExactType<AppStateProvider>();
+    
+    if (provider == null) return;
+    
+    await showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return SimpleDialog(
+          title: Text(l10n.settingsThemeTitle),
+          children: [
+            ListTile(
+              leading: const Icon(Icons.light_mode),
+              title: Text(l10n.settingsThemeLight),
+              onTap: () async {
+                await provider.setThemeMode(ThemeMode.light);
+                if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.dark_mode),
+              title: Text(l10n.settingsThemeDark),
+              onTap: () async {
+                await provider.setThemeMode(ThemeMode.dark);
+                if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.brightness_auto),
+              title: Text(l10n.settingsThemeSystem),
+              onTap: () async {
+                await provider.setThemeMode(ThemeMode.system);
+                if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -780,6 +848,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             subtitle: Text(_languageLabel(context)),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: _busy ? null : _changeLanguage,
+                          ),
+                          const Divider(height: 0),
+                          FutureBuilder<String>(
+                            future: _getThemeModeLabel(context),
+                            builder: (context, snapshot) {
+                              return ListTile(
+                                leading: const Icon(Icons.brightness_6),
+                                title: Text(l10n.settingsThemeTitle),
+                                subtitle: Text(snapshot.data ?? '...'),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: _busy ? null : _changeTheme,
+                              );
+                            },
                           ),
                           const Divider(height: 0),
                           ListTile(

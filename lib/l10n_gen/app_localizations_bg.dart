@@ -640,4 +640,34 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get commonChoose => 'Избери';
+
+  @override
+  String get settingsThemeTitle => 'Тема';
+
+  @override
+  String get settingsThemeLight => 'Светла';
+
+  @override
+  String get settingsThemeDark => 'Тъмна';
+
+  @override
+  String get settingsThemeSystem => 'Системна';
+
+  @override
+  String get viewGrid => 'Мрежа';
+
+  @override
+  String get viewList => 'Списък';
+
+  @override
+  String get emptyStateTip => 'Натисни + за да добавиш първия си улов!';
+
+  @override
+  String get quickFillTitle => 'Бързо попълване';
+
+  @override
+  String get quickFillSubtitle => 'Последно използвани стойности';
+
+  @override
+  String get recentlyUsed => 'Последно използвани';
 }

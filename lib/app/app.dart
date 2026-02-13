@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fishlog_app/l10n_gen/app_localizations.dart';
 
@@ -11,13 +12,62 @@ import '../features/auth/login_screen.dart';
 import '../features/auth/verify_email_screen.dart';
 import 'router.dart';
 
-class App extends StatelessWidget {
+class App extends StatefulWidget {
   const App({
     super.key,
     this.locale,
   });
 
   final Locale? locale;
+
+  @override
+  State<App> createState() => _AppState();
+}
+
+class _AppState extends State<App> {
+  ThemeMode _themeMode = ThemeMode.system;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadThemeMode();
+  }
+
+  Future<void> _loadThemeMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedMode = prefs.getString('themeMode') ?? 'system';
+    
+    setState(() {
+      switch (savedMode) {
+        case 'light':
+          _themeMode = ThemeMode.light;
+          break;
+        case 'dark':
+          _themeMode = ThemeMode.dark;
+          break;
+        default:
+          _themeMode = ThemeMode.system;
+      }
+    });
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    final prefs = await SharedPreferences.getInstance();
+    String modeString;
+    switch (mode) {
+      case ThemeMode.light:
+        modeString = 'light';
+        break;
+      case ThemeMode.dark:
+        modeString = 'dark';
+        break;
+      case ThemeMode.system:
+        modeString = 'system';
+        break;
+    }
+    await prefs.setString('themeMode', modeString);
+    setState(() => _themeMode = mode);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,32 +80,61 @@ class App extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      locale: locale,
-      home: StreamBuilder<User?>(
-        // ✅ reacts to emailVerified changes after user.reload()
-        stream: FirebaseAuth.instance.userChanges(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            );
-          }
+      locale: widget.locale,
+      
+      // Theme configuration
+      theme: _buildLightTheme(),
+      darkTheme: _buildDarkTheme(),
+      themeMode: _themeMode,
+      
+      home: AppStateProvider(
+        setThemeMode: setThemeMode,
+        child: StreamBuilder<User?>(
+          stream: FirebaseAuth.instance.userChanges(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Scaffold(
+                body: Center(child: CircularProgressIndicator()),
+              );
+            }
 
-          final user = snapshot.data;
-          if (user == null) {
-            return const LoginScreen();
-          }
+            final user = snapshot.data;
+            if (user == null) {
+              return const LoginScreen();
+            }
 
-          final hasPasswordProvider =
-              user.providerData.any((p) => p.providerId == 'password');
+            final hasPasswordProvider =
+                user.providerData.any((p) => p.providerId == 'password');
 
-          if (hasPasswordProvider && !user.emailVerified) {
-            return const VerifyEmailScreen();
-          }
+            if (hasPasswordProvider && !user.emailVerified) {
+              return const VerifyEmailScreen();
+            }
 
-          // ✅ User is fully allowed in → ensure profile + sync auth name
-          return const _ProfileInitializer(child: AppShell());
-        },
+            return const _ProfileInitializer(child: AppShell());
+          },
+        ),
+      ),
+    );
+  }
+
+  ThemeData _buildLightTheme() {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: Colors.blue,
+        brightness: Brightness.light,
+      ),
+    );
+  }
+
+  ThemeData _buildDarkTheme() {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: Colors.blue,
+        brightness: Brightness.dark,
       ),
     );
   }
@@ -93,7 +172,6 @@ class _ProfileInitializerState extends State<_ProfileInitializer> {
     final usersRef = FirebaseFirestore.instance.collection('users').doc(uid);
 
     try {
-      // ✅ More resilient than server-only
       final snap = await usersRef.get(
         const GetOptions(source: Source.serverAndCache),
       );
@@ -102,9 +180,7 @@ class _ProfileInitializerState extends State<_ProfileInitializer> {
       final firestoreName = (data?['displayName'] ?? '').toString().trim();
       final authName = (authUser.displayName ?? '').toString().trim();
 
-      // Case 1: Firestore already has name → sync Auth if needed
       if (firestoreName.isNotEmpty) {
-        // Update lastLogin quietly
         await usersRef.set(
           {'lastLogin': FieldValue.serverTimestamp()},
           SetOptions(merge: true),
@@ -117,7 +193,6 @@ class _ProfileInitializerState extends State<_ProfileInitializer> {
         return;
       }
 
-      // Case 2: Firestore missing → generate, write to BOTH
       final l10n = AppLocalizations.of(context);
 
       final prefix = l10n.defaultDisplayNamePrefix;
@@ -130,7 +205,6 @@ class _ProfileInitializerState extends State<_ProfileInitializer> {
           'displayName': generated,
           'photoURL': authUser.photoURL,
           'providerIds': authUser.providerData.map((p) => p.providerId).toList(),
-          // createdAt should exist only once; merge preserves if already there
           'createdAt': FieldValue.serverTimestamp(),
           'lastLogin': FieldValue.serverTimestamp(),
         },
@@ -142,13 +216,11 @@ class _ProfileInitializerState extends State<_ProfileInitializer> {
         await authUser.reload();
       }
     } catch (_) {
-      // Never block app usage; try again next launch.
       return;
     }
   }
 
   String _stable4DigitsFromUid(String uid) {
-    // FNV-1a 32-bit → 0000..9999 (stable)
     const int fnvOffset = 0x811C9DC5;
     const int fnvPrime = 0x01000193;
 
@@ -164,4 +236,21 @@ class _ProfileInitializerState extends State<_ProfileInitializer> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// Provides theme mode setter to descendant widgets
+class AppStateProvider extends InheritedWidget {
+  const AppStateProvider({
+    required this.setThemeMode,
+    required super.child,
+  });
+
+  final Future<void> Function(ThemeMode) setThemeMode;
+
+  static AppStateProvider? of(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<AppStateProvider>();
+  }
+
+  @override
+  bool updateShouldNotify(AppStateProvider oldWidget) => false;
 }

@@ -261,6 +261,15 @@
   "commonContinue": "Continue",
   "addCatchPhotoHint": "Only the photo is required. Details are optional.",
   "commonBack": "Back",
-  "commonChoose": "Choose"
-
+  "commonChoose": "Choose",
+  "settingsThemeTitle": "Theme",
+  "settingsThemeLight": "Light",
+  "settingsThemeDark": "Dark",
+  "settingsThemeSystem": "System",
+  "viewGrid": "Grid",
+  "viewList": "List",
+  "emptyStateTip": "Tap + to add your first catch!",
+  "quickFillTitle": "Quick Fill",
+  "quickFillSubtitle": "Recently used values",
+  "recentlyUsed": "Recently used"
 }

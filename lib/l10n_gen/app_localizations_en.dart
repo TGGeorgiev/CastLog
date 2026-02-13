@@ -641,4 +641,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get commonChoose => 'Choose';
+
+  @override
+  String get settingsThemeTitle => 'Theme';
+
+  @override
+  String get settingsThemeLight => 'Light';
+
+  @override
+  String get settingsThemeDark => 'Dark';
+
+  @override
+  String get settingsThemeSystem => 'System';
+
+  @override
+  String get viewGrid => 'Grid';
+
+  @override
+  String get viewList => 'List';
+
+  @override
+  String get emptyStateTip => 'Tap + to add your first catch!';
+
+  @override
+  String get quickFillTitle => 'Quick Fill';
+
+  @override
+  String get quickFillSubtitle => 'Recently used values';
+
+  @override
+  String get recentlyUsed => 'Recently used';
 }

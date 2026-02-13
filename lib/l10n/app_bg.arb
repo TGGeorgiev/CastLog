@@ -261,6 +261,15 @@
   "commonContinue": "Продължи",
   "addCatchPhotoHint": "Нужна е само снимка. Детайлите са по избор.",
   "commonBack": "Назад",
-  "commonChoose": "Избери"
-
+  "commonChoose": "Избери",
+  "settingsThemeTitle": "Тема",
+  "settingsThemeLight": "Светла",
+  "settingsThemeDark": "Тъмна",
+  "settingsThemeSystem": "Системна",
+  "viewGrid": "Мрежа",
+  "viewList": "Списък",
+  "emptyStateTip": "Натисни + за да добавиш първия си улов!",
+  "quickFillTitle": "Бързо попълване",
+  "quickFillSubtitle": "Последно използвани стойности",
+  "recentlyUsed": "Последно използвани"
 }
