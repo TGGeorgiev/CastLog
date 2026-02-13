@@ -89,7 +89,7 @@ class AppLocalizationsBg extends AppLocalizations {
       'Офлайн си — ще се синхронизира при връзка';
 
   @override
-  String get unknownSpecies => 'Неизвестно';
+  String get unknownSpecies => 'Улов';
 
   @override
   String get catchTitleFallback => 'Улов';
@@ -634,4 +634,10 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get addCatchPhotoHint => 'Нужна е само снимка. Детайлите са по избор.';
+
+  @override
+  String get commonBack => 'Назад';
+
+  @override
+  String get commonChoose => 'Избери';
 }

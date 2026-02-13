@@ -36,7 +36,7 @@
   "sharedToFeedSuccess": "Shared to Feed ✅",
   "offlineWillSyncLater": "Looks offline — will sync when connection returns",
 
-  "unknownSpecies": "Unknown",
+  "unknownSpecies": "Catch",
   "catchTitleFallback": "Catch",
 
   "errorGeneric": "Something went wrong. Please try again.",
@@ -259,6 +259,8 @@
   "defaultDisplayNamePrefix": "Angler",
   "photoLabel": "Photo",
   "commonContinue": "Continue",
-  "addCatchPhotoHint": "Only the photo is required. Details are optional."
+  "addCatchPhotoHint": "Only the photo is required. Details are optional.",
+  "commonBack": "Back",
+  "commonChoose": "Choose"
 
 }

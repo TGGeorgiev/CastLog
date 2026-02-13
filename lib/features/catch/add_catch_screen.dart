@@ -141,7 +141,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   }
 
   String _formatDate(BuildContext context, DateTime? d) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     if (d == null) return l10n.selectDate;
 
     final y = d.year.toString().padLeft(4, '0');
@@ -171,7 +171,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   }
 
   Widget _buildPhotoBlock() {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     final hasLocal = _localImagePath != null && _localImagePath!.isNotEmpty;
     final hasRemote = _existingPhotoUrl != null && _existingPhotoUrl!.isNotEmpty;
@@ -179,33 +179,60 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: AspectRatio(
-            aspectRatio: 16 / 10,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (hasLocal)
-                  Image.file(File(_localImagePath!), fit: BoxFit.cover)
-                else if (hasRemote)
-                  Image.network(
-                    _existingPhotoUrl!,
-                    fit: BoxFit.cover,
-                    loadingBuilder: (_, child, p) => p == null
-                        ? child
-                        : const Center(
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                    errorBuilder: (_, __, ___) =>
-                        const Center(child: Icon(Icons.broken_image)),
-                  )
-                else
-                  Container(
-                    color: Colors.black12,
-                    child: const Center(child: Icon(Icons.photo, size: 48)),
-                  ),
-              ],
+        GestureDetector(
+          onTap: (hasLocal || hasRemote)
+              ? () {
+                  // Open fullscreen photo viewer
+                  Widget photoWidget;
+                  if (hasLocal) {
+                    photoWidget = Image.file(
+                      File(_localImagePath!),
+                      fit: BoxFit.contain,
+                    );
+                  } else {
+                    photoWidget = Image.network(
+                      _existingPhotoUrl!,
+                      fit: BoxFit.contain,
+                    );
+                  }
+
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => _FullscreenPhotoViewer(
+                        photoWidget: photoWidget,
+                      ),
+                    ),
+                  );
+                }
+              : null,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: AspectRatio(
+              aspectRatio: 16 / 10,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (hasLocal)
+                    Image.file(File(_localImagePath!), fit: BoxFit.cover)
+                  else if (hasRemote)
+                    Image.network(
+                      _existingPhotoUrl!,
+                      fit: BoxFit.cover,
+                      loadingBuilder: (_, child, p) => p == null
+                          ? child
+                          : const Center(
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                      errorBuilder: (_, __, ___) =>
+                          const Center(child: Icon(Icons.broken_image)),
+                    )
+                  else
+                    Container(
+                      color: Colors.black12,
+                      child: const Center(child: Icon(Icons.photo, size: 48)),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -317,7 +344,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   }
 
   Future<void> _save({required bool makePublic}) async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     if (_saving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -515,7 +542,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     final title = widget.isEdit ? l10n.editCatchTitle : l10n.addCatchTitle;
     final saveText = widget.isEdit ? l10n.saveChanges : l10n.saveCatch;
@@ -694,6 +721,49 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Fullscreen photo viewer with pinch-to-zoom
+class _FullscreenPhotoViewer extends StatelessWidget {
+  const _FullscreenPhotoViewer({required this.photoWidget});
+
+  final Widget photoWidget;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          // Photo with zoom capability
+          Positioned.fill(
+            child: InteractiveViewer(
+              minScale: 1.0,
+              maxScale: 4.0,
+              child: Center(
+                child: photoWidget,
+              ),
+            ),
+          ),
+
+          // Close button (X) top-left
+          Positioned(
+            left: 8,
+            top: 8,
+            child: SafeArea(
+              child: IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close, color: Colors.white, size: 28),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.black54,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

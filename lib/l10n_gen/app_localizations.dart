@@ -257,7 +257,7 @@ abstract class AppLocalizations {
   /// No description provided for @unknownSpecies.
   ///
   /// In en, this message translates to:
-  /// **'Unknown'**
+  /// **'Catch'**
   String get unknownSpecies;
 
   /// No description provided for @catchTitleFallback.
@@ -1255,6 +1255,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Only the photo is required. Details are optional.'**
   String get addCatchPhotoHint;
+
+  /// No description provided for @commonBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get commonBack;
+
+  /// No description provided for @commonChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get commonChoose;
 }
 
 class _AppLocalizationsDelegate

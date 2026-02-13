@@ -671,11 +671,23 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: AspectRatio(
-                    aspectRatio: 16 / 10,
-                    child: _photoWidget(data: data, photoUrl: photoUrl),
+                GestureDetector(
+                  onTap: () {
+                    // Open fullscreen photo viewer
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => _FullscreenPhotoViewer(
+                          photoWidget: _photoWidget(data: data, photoUrl: photoUrl),
+                        ),
+                      ),
+                    );
+                  },
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: AspectRatio(
+                      aspectRatio: 16 / 10,
+                      child: _photoWidget(data: data, photoUrl: photoUrl),
+                    ),
                   ),
                 ),
 
@@ -825,6 +837,49 @@ class _CatchViewScreenState extends State<CatchViewScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Fullscreen photo viewer with pinch-to-zoom
+class _FullscreenPhotoViewer extends StatelessWidget {
+  const _FullscreenPhotoViewer({required this.photoWidget});
+
+  final Widget photoWidget;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          // Photo with zoom capability
+          Positioned.fill(
+            child: InteractiveViewer(
+              minScale: 1.0,
+              maxScale: 4.0,
+              child: Center(
+                child: photoWidget,
+              ),
+            ),
+          ),
+
+          // Close button (X) top-left
+          Positioned(
+            left: 8,
+            top: 8,
+            child: SafeArea(
+              child: IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close, color: Colors.white, size: 28),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.black54,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

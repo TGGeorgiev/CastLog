@@ -90,7 +90,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Looks offline — will sync when connection returns';
 
   @override
-  String get unknownSpecies => 'Unknown';
+  String get unknownSpecies => 'Catch';
 
   @override
   String get catchTitleFallback => 'Catch';
@@ -635,4 +635,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get addCatchPhotoHint =>
       'Only the photo is required. Details are optional.';
+
+  @override
+  String get commonBack => 'Back';
+
+  @override
+  String get commonChoose => 'Choose';
 }

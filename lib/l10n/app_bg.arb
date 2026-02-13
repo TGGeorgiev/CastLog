@@ -36,7 +36,7 @@
   "sharedToFeedSuccess": "Споделено в общността ✅",
   "offlineWillSyncLater": "Офлайн си — ще се синхронизира при връзка",
 
-  "unknownSpecies": "Неизвестно",
+  "unknownSpecies": "Улов",
   "catchTitleFallback": "Улов",
 
   "errorGeneric": "Възникна проблем. Опитай отново.",
@@ -259,7 +259,8 @@
   "defaultDisplayNamePrefix": "Рибар",
   "photoLabel": "Снимка",
   "commonContinue": "Продължи",
-  "addCatchPhotoHint": "Нужна е само снимка. Детайлите са по избор."
-
+  "addCatchPhotoHint": "Нужна е само снимка. Детайлите са по избор.",
+  "commonBack": "Назад",
+  "commonChoose": "Избери"
 
 }

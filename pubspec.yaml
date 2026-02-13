@@ -30,7 +30,7 @@ dependencies:
   image_gallery_saver_plus: ^4.0.1
 
   exif: ^3.3.0
-
+  sensors_plus: ^4.0.0
   permission_handler: ^11.3.1
   native_exif: ^0.7.0
 
