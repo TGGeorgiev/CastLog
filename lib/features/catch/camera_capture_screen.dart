@@ -151,7 +151,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
   }
 
   Future<void> _takePhoto() async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     final ctrl = _controller;
     if (ctrl == null || !ctrl.value.isInitialized) return;
@@ -234,7 +234,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
   }
 
   Future<void> _pickFromGallery() async {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
 
     try {
       final xfile = await _picker.pickImage(
@@ -293,7 +293,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
   }
 
   Widget _buildPreview(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context);
     final path = _capturedPath!;
 
     return Stack(
@@ -387,7 +387,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
     final ctrl = _controller;
 
     if (ctrl == null || !ctrl.value.isInitialized) {
-      final l10n = AppLocalizations.of(context)!;
+      final l10n = AppLocalizations.of(context);
       return Scaffold(
         backgroundColor: Colors.black,
         appBar: AppBar(
