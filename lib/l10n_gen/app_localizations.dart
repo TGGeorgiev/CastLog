@@ -1327,6 +1327,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recently used'**
   String get recentlyUsed;
+
+  /// No description provided for @tapToFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to fill'**
+  String get tapToFill;
 }
 
 class _AppLocalizationsDelegate

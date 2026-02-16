@@ -271,5 +271,6 @@
   "emptyStateTip": "Tap + to add your first catch!",
   "quickFillTitle": "Quick Fill",
   "quickFillSubtitle": "Recently used values",
-  "recentlyUsed": "Recently used"
+  "recentlyUsed": "Recently used",
+  "tapToFill": "Tap to fill"
 }

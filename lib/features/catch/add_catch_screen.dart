@@ -56,6 +56,10 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   List<String> _recentRigs = [];
   List<String> _recentGroundbaits = [];
   bool _loadingSuggestions = false;
+  
+  // Active suggestions state
+  String? _activeSuggestionsField;
+  List<String> _activeSuggestions = [];
   bool _suggestionsExpanded = true; // Start expanded to show users the feature
   String? _status;
 
@@ -108,9 +112,63 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
 
     _initialIsPublic = d['isPublic'] == true;
     
+    // Add focus listeners to show floating suggestions
+    _speciesFocus.addListener(() => _handleFocusChange('species', _speciesCtrl, _recentSpecies));
+    _rigFocus.addListener(() => _handleFocusChange('rig', _rigCtrl, _recentRigs));
+    _groundbaitFocus.addListener(() => _handleFocusChange('groundbait', _groundbaitCtrl, _recentGroundbaits));
+    _baitFocus.addListener(() => _handleFocusChange('bait', _baitCtrl, _recentBaits));
+    _locationFocus.addListener(() => _handleFocusChange('location', _locationCtrl, _recentLocations));
+    
     // Load smart suggestions for new catches
     if (!widget.isEdit) {
       _loadSuggestions();
+    }
+  }
+  
+  void _handleFocusChange(String field, TextEditingController controller, List<String> suggestions) {
+    if (!widget.isEdit && controller.text.isEmpty && suggestions.isNotEmpty) {
+      // Show suggestions when field is focused and empty
+      final focusNode = _getFocusNodeForField(field);
+      if (focusNode.hasFocus) {
+        setState(() {
+          _activeSuggestionsField = field;
+          _activeSuggestions = suggestions.take(3).toList();
+        });
+      } else {
+        // Hide when focus lost
+        setState(() {
+          _activeSuggestionsField = null;
+          _activeSuggestions = [];
+        });
+      }
+    } else if (controller.text.isNotEmpty) {
+      // Hide when user starts typing
+      setState(() {
+        _activeSuggestionsField = null;
+        _activeSuggestions = [];
+      });
+    }
+  }
+  
+  FocusNode _getFocusNodeForField(String field) {
+    switch (field) {
+      case 'species': return _speciesFocus;
+      case 'rig': return _rigFocus;
+      case 'groundbait': return _groundbaitFocus;
+      case 'bait': return _baitFocus;
+      case 'location': return _locationFocus;
+      default: return _speciesFocus;
+    }
+  }
+  
+  TextEditingController _getControllerForField(String field) {
+    switch (field) {
+      case 'species': return _speciesCtrl;
+      case 'rig': return _rigCtrl;
+      case 'groundbait': return _groundbaitCtrl;
+      case 'bait': return _baitCtrl;
+      case 'location': return _locationCtrl;
+      default: return _speciesCtrl;
     }
   }
 
@@ -611,82 +669,31 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     }
   }
 
-  Widget _buildAutocompleteField({
-    required TextEditingController controller,
-    required FocusNode focusNode,
-    required List<String> suggestions,
-    required String label,
-    required String hint,
-    required IconData icon,
-    required FocusNode? nextFocus,
-    int maxLength = 80,
-  }) {
-    return RawAutocomplete<String>(
-      focusNode: focusNode,
-      textEditingController: controller,
-      optionsBuilder: (TextEditingValue textEditingValue) {
-        if (widget.isEdit || textEditingValue.text.isEmpty) {
-          return const Iterable<String>.empty();
-        }
-        return suggestions.where((String option) {
-          return option.toLowerCase().contains(textEditingValue.text.toLowerCase());
-        });
-      },
-      onSelected: (String selection) {
-        controller.text = selection;
-      },
-      fieldViewBuilder: (context, textController, fieldFocusNode, onFieldSubmitted) {
-        return TextFormField(
-          controller: textController,
-          focusNode: fieldFocusNode,
-          textInputAction: nextFocus != null ? TextInputAction.next : TextInputAction.done,
-          onFieldSubmitted: (_) {
-            if (nextFocus != null) {
-              FocusScope.of(context).requestFocus(nextFocus);
-            } else {
-              FocusScope.of(context).unfocus();
-            }
-          },
-          decoration: InputDecoration(
-            labelText: label,
-            hintText: hint,
-          ),
-          maxLength: maxLength,
-        );
-      },
-      optionsViewBuilder: (context, onSelected, options) {
-        return Align(
-          alignment: Alignment.topLeft,
-          child: Material(
-            elevation: 8,
-            borderRadius: BorderRadius.circular(8),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 200, maxWidth: 400),
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                shrinkWrap: true,
-                itemCount: options.length,
-                itemBuilder: (context, index) {
-                  final option = options.elementAt(index);
-                  return InkWell(
-                    onTap: () => onSelected(option),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      child: Row(
-                        children: [
-                          Icon(icon, size: 18, color: Colors.grey),
-                          const SizedBox(width: 12),
-                          Expanded(child: Text(option)),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        );
-      },
+  Widget _buildInlineSuggestions(String field) {
+    if (_activeSuggestionsField != field || _activeSuggestions.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: _activeSuggestions.map((suggestion) {
+          return ActionChip(
+            label: Text(suggestion),
+            avatar: const Icon(Icons.history, size: 16),
+            onPressed: () {
+              final controller = _getControllerForField(field);
+              controller.text = suggestion;
+              setState(() {
+                _activeSuggestionsField = null;
+                _activeSuggestions = [];
+              });
+            },
+          );
+        }).toList(),
+      ),
     );
   }
 
@@ -723,15 +730,18 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                   ),
                   const SizedBox(height: 8),
 
-                  // Species field with autocomplete
-                  _buildAutocompleteField(
+                  // Species field
+                  _buildInlineSuggestions('species'),
+                  TextFormField(
                     controller: _speciesCtrl,
                     focusNode: _speciesFocus,
-                    suggestions: _recentSpecies,
-                    label: l10n.speciesLabel,
-                    hint: l10n.speciesHint,
-                    icon: Icons.catching_pokemon,
-                    nextFocus: _weightFocus,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) => setState(() {}), // Hide suggestions when typing
+                    onFieldSubmitted: (_) => FocusScope.of(context).requestFocus(_weightFocus),
+                    decoration: InputDecoration(
+                      labelText: l10n.speciesLabel,
+                      hintText: l10n.speciesHint,
+                    ),
                     maxLength: 60,
                   ),
                   
@@ -777,45 +787,61 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     },
                   ),
 
-                  _buildAutocompleteField(
+                  _buildInlineSuggestions('rig'),
+                  TextFormField(
                     controller: _rigCtrl,
                     focusNode: _rigFocus,
-                    suggestions: _recentRigs,
-                    label: l10n.rigLabel,
-                    hint: l10n.optional,
-                    icon: Icons.hardware,
-                    nextFocus: _groundbaitFocus,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) => setState(() {}),
+                    onFieldSubmitted: (_) => FocusScope.of(context).requestFocus(_groundbaitFocus),
+                    decoration: InputDecoration(
+                      labelText: l10n.rigLabel,
+                      hintText: l10n.optional,
+                    ),
+                    maxLength: 80,
                   ),
 
-                  _buildAutocompleteField(
+                  _buildInlineSuggestions('groundbait'),
+                  TextFormField(
                     controller: _groundbaitCtrl,
                     focusNode: _groundbaitFocus,
-                    suggestions: _recentGroundbaits,
-                    label: l10n.groundbaitLabel,
-                    hint: l10n.optional,
-                    icon: Icons.grain,
-                    nextFocus: _baitFocus,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) => setState(() {}),
+                    onFieldSubmitted: (_) => FocusScope.of(context).requestFocus(_baitFocus),
+                    decoration: InputDecoration(
+                      labelText: l10n.groundbaitLabel,
+                      hintText: l10n.optional,
+                    ),
+                    maxLength: 80,
                   ),
 
-                  _buildAutocompleteField(
+                  _buildInlineSuggestions('bait'),
+                  TextFormField(
                     controller: _baitCtrl,
                     focusNode: _baitFocus,
-                    suggestions: _recentBaits,
-                    label: l10n.baitLureLabel,
-                    hint: l10n.optional,
-                    icon: Icons.set_meal,
-                    nextFocus: _locationFocus,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) => setState(() {}),
+                    onFieldSubmitted: (_) => FocusScope.of(context).requestFocus(_locationFocus),
+                    decoration: InputDecoration(
+                      labelText: l10n.baitLureLabel,
+                      hintText: l10n.optional,
+                    ),
+                    maxLength: 80,
                   ),
 
-                  // Location field with autocomplete
-                  _buildAutocompleteField(
+                  // Location field
+                  _buildInlineSuggestions('location'),
+                  TextFormField(
                     controller: _locationCtrl,
                     focusNode: _locationFocus,
-                    suggestions: _recentLocations,
-                    label: l10n.locationLabel,
-                    hint: l10n.locationHint,
-                    icon: Icons.place,
-                    nextFocus: null, // Last field
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) => setState(() {}),
+                    onFieldSubmitted: (_) => FocusScope.of(context).unfocus(),
+                    decoration: InputDecoration(
+                      labelText: l10n.locationLabel,
+                      hintText: l10n.locationHint,
+                    ),
+                    maxLength: 80,
                   ),
 
                   const SizedBox(height: 16),

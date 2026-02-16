@@ -670,4 +670,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get recentlyUsed => 'Последно използвани';
+
+  @override
+  String get tapToFill => 'Натисни за попълване';
 }

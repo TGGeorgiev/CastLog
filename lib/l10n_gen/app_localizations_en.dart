@@ -671,4 +671,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recentlyUsed => 'Recently used';
+
+  @override
+  String get tapToFill => 'Tap to fill';
 }
