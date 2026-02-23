@@ -1,23 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:google_sign_in/google_sign_in.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fishlog_app/l10n_gen/app_localizations.dart';
 import 'package:fishlog_app/app/locale_controller.dart';
-import 'package:fishlog_app/app/app.dart';
 
-class _SettingsData {
-  const _SettingsData({
-    required this.userDoc,
-    required this.feedGroups,
-  });
-
-  final Map<String, dynamic>? userDoc;
-  final Set<String> feedGroups;
-}
+import '../../data/account/account_repository.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -28,12 +15,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _busy = false;
-
-  Future<_SettingsData>? _settingsFuture;
-
-  FirebaseAuth get _auth => FirebaseAuth.instance;
-  FirebaseFirestore get _db => FirebaseFirestore.instance;
-  FirebaseStorage get _storage => FirebaseStorage.instance;
+  Future<AccountSettingsData>? _future;
 
   void _setBusy(bool v) {
     if (!mounted) return;
@@ -47,50 +29,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _reloadSettings(User user) {
+  void _reload() {
     if (!mounted) return;
     setState(() {
-      _settingsFuture = _loadSettingsData(user);
+      _future = AccountRepositoryScope.of(context).loadSettings();
     });
   }
 
-  bool _isPasswordUser(User user) =>
-      user.providerData.any((p) => p.providerId == 'password');
-
-  bool _isGoogleUser(User user) =>
-      user.providerData.any((p) => p.providerId == 'google.com');
-
-  DocumentReference<Map<String, dynamic>> _userDocRef(String uid) {
-    return _db.collection('users').doc(uid);
-  }
-
-  DocumentReference<Map<String, dynamic>> _publicProfileRef(String uid) {
-    return _db.collection('publicProfiles').doc(uid);
-  }
-
-  Future<Map<String, dynamic>?> _loadUserDoc(String uid) async {
-    final snap = await _userDocRef(uid)
-        .get(const GetOptions(source: Source.serverAndCache));
-    return snap.data();
-  }
-
-  Set<String> _feedGroupsFromDoc(Map<String, dynamic>? doc) {
-    final raw = doc?['feedDisplayGroups'];
-
-    if (raw is List) {
-      final set = raw.whereType<String>().toSet();
-      return set.intersection({'core', 'tackle', 'meta'});
-    }
-
-    // backward compatibility
-    return {'core'};
-  }
-
-  Future<_SettingsData> _loadSettingsData(User user) async {
-    final doc = await _loadUserDoc(user.uid);
-    return _SettingsData(
-      userDoc: doc,
-      feedGroups: _feedGroupsFromDoc(doc),
+  Widget _demoBadge(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: cs.surfaceVariant.withOpacity(0.75),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: cs.outlineVariant.withOpacity(0.6)),
+      ),
+      child: Text(
+        'DEMO',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              letterSpacing: 0.8,
+              fontWeight: FontWeight.w700,
+            ),
+      ),
     );
   }
 
@@ -127,39 +89,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _logout() async {
     final l10n = AppLocalizations.of(context);
+    final repo = AccountRepositoryScope.of(context);
 
     final confirmed = await _confirmDialog(
       title: l10n.settingsLogoutTitle,
       message: l10n.settingsLogoutConfirm,
       confirmText: l10n.logout,
       cancelText: l10n.commonCancel,
-      destructive: false,
     );
     if (confirmed != true) return;
 
     _setBusy(true);
     try {
-      await _auth.signOut();
-      try {
-        await GoogleSignIn().signOut();
-      } catch (_) {
-        // ignore
-      }
+      await repo.logout();
     } catch (_) {
       _snack(l10n.commonGenericError);
     } finally {
       _setBusy(false);
+      _reload();
     }
   }
 
-  Future<void> _editDisplayName(User user) async {
+  Future<void> _editDisplayName(AccountSettingsData data) async {
     final l10n = AppLocalizations.of(context);
+    final repo = AccountRepositoryScope.of(context);
 
-    final uid = user.uid;
-    final userDoc = await _loadUserDoc(uid);
-    final current = (userDoc?['displayName'] as String?)?.trim() ?? '';
-
-    final controller = TextEditingController(text: current);
+    final controller = TextEditingController(text: data.user.displayName);
 
     final result = await showDialog<String>(
       context: context,
@@ -202,42 +157,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     _setBusy(true);
     try {
-      // ✅ 1) Firestore private user doc is our app source-of-truth
-      await _userDocRef(uid).set(
-        {
-          'displayName': name,
-          'uid': uid,
-          // ✅ privacy: do NOT store email
-          'photoURL': user.photoURL,
-          'lastLogin': FieldValue.serverTimestamp(),
-          'providerIds': user.providerData.map((p) => p.providerId).toList(),
-        },
-        SetOptions(merge: true),
-      );
-
-      // ✅ 1b) PUBLIC minimal profile for Feed
-      await _publicProfileRef(uid).set(
-        {'displayName': name},
-        SetOptions(merge: true),
-      );
-
-      // ✅ 2) Sync FirebaseAuth profile too (fixes "relogin reverts name")
-      await user.updateDisplayName(name);
-      await user.reload();
-
-      // ✅ 3) Keep current Feed behavior immediate: update catches.authorName
-      final q =
-          await _db.collection('catches').where('uid', isEqualTo: uid).get();
-      if (q.docs.isNotEmpty) {
-        final batch = _db.batch();
-        for (final d in q.docs) {
-          batch.update(d.reference, {'authorName': name});
-        }
-        await batch.commit();
-      }
-
-      _snack(l10n.settingsDisplayNameSaved);
-      _reloadSettings(user);
+      await repo.updateDisplayName(name);
+      _snack(data.user.isDemo ? l10n.commonSaved : l10n.settingsDisplayNameSaved);
+      _reload();
     } catch (_) {
       _snack(l10n.commonGenericError);
     } finally {
@@ -245,49 +167,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future<void> _setFeedGroups(User user, Set<String> groups) async {
+  Future<void> _setFeedGroups(Set<String> next) async {
     final l10n = AppLocalizations.of(context);
-
-    final safe = groups.intersection({'core', 'tackle', 'meta'});
+    final repo = AccountRepositoryScope.of(context);
 
     _setBusy(true);
     try {
-      // 1) Save preference on user doc
-      await _userDocRef(user.uid).set(
-        {'feedDisplayGroups': safe.toList()},
-        SetOptions(merge: true),
-      );
-
-      // 2) Immediate UX: apply to ALL of user's PUBLIC catches so Feed updates instantly.
-      final q = await _db
-          .collection('catches')
-          .where('uid', isEqualTo: user.uid)
-          .where('isPublic', isEqualTo: true)
-          .get();
-
-      if (q.docs.isNotEmpty) {
-        Future<void> commitChunk(
-          List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
-        ) async {
-          final batch = _db.batch();
-          for (final d in docs) {
-            batch.update(d.reference, {'visibilityGroups': safe.toList()});
-          }
-          await batch.commit();
-        }
-
-        const chunkSize = 400;
-        final docs = q.docs;
-        for (var i = 0; i < docs.length; i += chunkSize) {
-          final chunk = docs.sublist(
-            i,
-            (i + chunkSize) > docs.length ? docs.length : (i + chunkSize),
-          );
-          await commitChunk(chunk);
-        }
-      }
-
+      await repo.setFeedGroups(next);
       _snack(l10n.commonSaved);
+      _reload();
     } catch (_) {
       _snack(l10n.commonGenericError);
     } finally {
@@ -323,8 +211,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (ctx) {
         return AlertDialog(
           title: Text(l10n.settingsPrivacyTitle),
-          content:
-              SingleChildScrollView(child: Text(l10n.settingsPrivacyBody)),
+          content: SingleChildScrollView(child: Text(l10n.settingsPrivacyBody)),
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(ctx),
@@ -336,214 +223,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Future<String?> _promptPassword() async {
-    final l10n = AppLocalizations.of(context);
-    final controller = TextEditingController();
-
-    return showDialog<String?>(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          title: Text(l10n.settingsReauthPasswordTitle),
-          content: TextField(
-            controller: controller,
-            obscureText: true,
-            decoration: InputDecoration(
-              labelText: l10n.settingsReauthPasswordLabel,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(l10n.commonCancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, controller.text),
-              child: Text(l10n.commonConfirm),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<bool> _reauthenticate(User user) async {
-    final l10n = AppLocalizations.of(context);
-
-    try {
-      if (_isPasswordUser(user)) {
-        final pwd = await _promptPassword();
-        if (pwd == null) return false;
-
-        final email = user.email;
-        if (email == null || email.isEmpty) {
-          _snack(l10n.commonGenericError);
-          return false;
-        }
-
-        final cred = EmailAuthProvider.credential(email: email, password: pwd);
-        await user.reauthenticateWithCredential(cred);
-        return true;
-      }
-
-      if (_isGoogleUser(user)) {
-        final g = GoogleSignIn();
-        final acct = await g.signIn();
-        if (acct == null) return false;
-
-        final auth = await acct.authentication;
-        final cred = GoogleAuthProvider.credential(
-          idToken: auth.idToken,
-          accessToken: auth.accessToken,
-        );
-
-        await user.reauthenticateWithCredential(cred);
-        return true;
-      }
-
-      return true;
-    } on FirebaseAuthException catch (e) {
-      _snack(l10n.settingsReauthFailed(e.message ?? ''));
-      return false;
-    } catch (_) {
-      _snack(l10n.commonGenericError);
-      return false;
-    }
-  }
-
-  Future<bool> _confirmDeleteByTyping() async {
-    final l10n = AppLocalizations.of(context);
-    final controller = TextEditingController();
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          title: Text(l10n.settingsDeleteAccountTitle),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(l10n.settingsDeleteAccountBody),
-              const SizedBox(height: 12),
-              Text(
-                l10n.settingsDeleteAccountTypeToConfirm(
-                  l10n.settingsDeleteAccountConfirmWord,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: controller,
-                decoration: InputDecoration(
-                  hintText: l10n.settingsDeleteAccountConfirmWord,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(l10n.commonCancel),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
-              onPressed: () {
-                final typed = controller.text.trim().toUpperCase();
-                final requiredWord =
-                    l10n.settingsDeleteAccountConfirmWord.trim().toUpperCase();
-                Navigator.pop(ctx, typed == requiredWord);
-              },
-              child: Text(l10n.settingsDeleteAccountAction),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (ok != true) {
-      _snack(l10n.settingsDeleteAccountNotConfirmed);
-      return false;
-    }
-    return true;
-  }
-
-  Future<void> _deleteAccountAndData() async {
-    final l10n = AppLocalizations.of(context);
-    final user = _auth.currentUser;
-    if (user == null) return;
-
-    final confirmed = await _confirmDeleteByTyping();
-    if (!confirmed) return;
-
-    _setBusy(true);
-    try {
-      final reauthOk = await _reauthenticate(user);
-      if (!reauthOk) {
-        _setBusy(false);
-        return;
-      }
-
-      final catchesSnap =
-          await _db.collection('catches').where('uid', isEqualTo: user.uid).get();
-
-      for (final doc in catchesSnap.docs) {
-        final data = doc.data();
-        final photoPath = data['photoPath'] as String?;
-        if (photoPath != null && photoPath.trim().isNotEmpty) {
-          try {
-            await _storage.ref(photoPath).delete();
-          } catch (_) {}
-        }
-      }
-
-      Future<void> commitBatch(
-        List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
-      ) async {
-        final batch = _db.batch();
-        for (final d in docs) {
-          batch.delete(d.reference);
-        }
-        await batch.commit();
-      }
-
-      const chunkSize = 400;
-      final docs = catchesSnap.docs;
-      for (var i = 0; i < docs.length; i += chunkSize) {
-        final chunk = docs.sublist(
-          i,
-          (i + chunkSize) > docs.length ? docs.length : (i + chunkSize),
-        );
-        await commitBatch(chunk);
-      }
-
-      try {
-        await _userDocRef(user.uid).delete();
-      } catch (_) {}
-      try {
-        await _publicProfileRef(user.uid).delete();
-      } catch (_) {}
-
-      await user.delete();
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'requires-recent-login') {
-        _snack(l10n.settingsDeleteRequiresRecentLogin);
-      } else {
-        _snack(l10n.settingsDeleteFailed(e.message ?? ''));
-      }
-    } catch (_) {
-      _snack(l10n.commonGenericError);
-    } finally {
-      _setBusy(false);
-    }
-  }
-
   Future<void> _changeLanguage() async {
     final l10n = AppLocalizations.of(context);
     final controller = LocaleControllerScope.of(context);
 
-    final currentCode = (controller.locale?.languageCode ??
-        Localizations.localeOf(context).languageCode);
-
+    final currentCode = controller.locale.languageCode;
     String selected = (currentCode == 'bg') ? 'bg' : 'en';
 
     final result = await showDialog<String?>(
@@ -589,13 +273,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (result == null) return;
 
     await controller.setLocale(Locale(result));
+    if (!mounted) return;
+    setState(() {});
     _snack(l10n.commonSaved);
   }
 
   String _languageLabel(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final code = LocaleControllerScope.of(context).locale?.languageCode ??
-        Localizations.localeOf(context).languageCode;
+    final code = LocaleControllerScope.of(context).locale.languageCode;
     return (code == 'bg')
         ? l10n.settingsLanguageBulgarian
         : l10n.settingsLanguageEnglish;
@@ -603,23 +288,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   String _themeModeLabel(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final brightness = Theme.of(context).brightness;
-    
-    return brightness == Brightness.dark
-        ? l10n.settingsThemeDark
-        : l10n.settingsThemeLight;
-  }
+    final mode = LocaleControllerScope.of(context).themeMode;
 
-  Future<String> _getThemeModeLabel(BuildContext context) async {
-    final l10n = AppLocalizations.of(context);
-    final prefs = await SharedPreferences.getInstance();
-    final mode = prefs.getString('themeMode') ?? 'system';
-    
     switch (mode) {
-      case 'light':
+      case ThemeMode.light:
         return l10n.settingsThemeLight;
-      case 'dark':
+      case ThemeMode.dark:
         return l10n.settingsThemeDark;
+      case ThemeMode.system:
       default:
         return l10n.settingsThemeSystem;
     }
@@ -627,11 +303,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _changeTheme() async {
     final l10n = AppLocalizations.of(context);
-    final provider = context.findAncestorWidgetOfExactType<AppStateProvider>();
-    
-    if (provider == null) return;
-    
-    await showDialog(
+    final controller = LocaleControllerScope.of(context);
+
+    await showDialog<void>(
       context: context,
       builder: (dialogContext) {
         return SimpleDialog(
@@ -641,7 +315,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               leading: const Icon(Icons.light_mode),
               title: Text(l10n.settingsThemeLight),
               onTap: () async {
-                await provider.setThemeMode(ThemeMode.light);
+                await controller.setThemeMode(ThemeMode.light);
+                if (mounted) setState(() {});
                 if (dialogContext.mounted) Navigator.of(dialogContext).pop();
               },
             ),
@@ -649,7 +324,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               leading: const Icon(Icons.dark_mode),
               title: Text(l10n.settingsThemeDark),
               onTap: () async {
-                await provider.setThemeMode(ThemeMode.dark);
+                await controller.setThemeMode(ThemeMode.dark);
+                if (mounted) setState(() {});
                 if (dialogContext.mounted) Navigator.of(dialogContext).pop();
               },
             ),
@@ -657,7 +333,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               leading: const Icon(Icons.brightness_auto),
               title: Text(l10n.settingsThemeSystem),
               onTap: () async {
-                await provider.setThemeMode(ThemeMode.system);
+                await controller.setThemeMode(ThemeMode.system);
+                if (mounted) setState(() {});
                 if (dialogContext.mounted) Navigator.of(dialogContext).pop();
               },
             ),
@@ -665,135 +342,245 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       },
     );
+
+    if (!mounted) return;
+    _snack(l10n.commonSaved);
+  }
+
+  Future<void> _deleteAccountFlow() async {
+    final l10n = AppLocalizations.of(context);
+    final repo = AccountRepositoryScope.of(context);
+
+    final confirmed = await _confirmDialog(
+      title: l10n.settingsDeleteAccountTitle,
+      message: l10n.settingsDeleteAccountBody,
+      confirmText: l10n.settingsDeleteAccountAction,
+      cancelText: l10n.commonCancel,
+      destructive: true,
+    );
+    if (confirmed != true) return;
+
+    // 🔐 Re-auth (UI layer). Only relevant in Firebase mode.
+    if (!repo.isDemoMode) {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        _snack(l10n.commonGenericError);
+        return;
+      }
+
+      try {
+        final isPasswordUser =
+            user.providerData.any((p) => p.providerId == 'password');
+        if (isPasswordUser) {
+          final controller = TextEditingController();
+
+          final password = await showDialog<String?>(
+            context: context,
+            builder: (ctx) {
+              return AlertDialog(
+                title: Text(l10n.settingsReauthPasswordTitle),
+                content: TextField(
+                  controller: controller,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: l10n.settingsReauthPasswordLabel,
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(l10n.commonCancel),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+                    child: Text(l10n.commonConfirm),
+                  ),
+                ],
+              );
+            },
+          );
+
+          if (password == null || password.isEmpty) return;
+
+          final email = (user.email ?? '').trim();
+          if (email.isEmpty) {
+            _snack(l10n.commonGenericError);
+            return;
+          }
+
+          final cred = EmailAuthProvider.credential(
+            email: email,
+            password: password,
+          );
+
+          await user.reauthenticateWithCredential(cred);
+        }
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'requires-recent-login') {
+          _snack(l10n.settingsDeleteRequiresRecentLogin);
+        } else {
+          _snack(l10n.commonGenericError);
+        }
+        return;
+      } catch (_) {
+        _snack(l10n.commonGenericError);
+        return;
+      }
+    }
+
+    _setBusy(true);
+    try {
+      await repo.deleteAccountAndData();
+    } catch (_) {
+      _snack(l10n.commonGenericError);
+    } finally {
+      _setBusy(false);
+      _reload();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final user = _auth.currentUser;
+    final repo = AccountRepositoryScope.of(context);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.settingsTitle),
+        actions: [
+          if (repo.isDemoMode) _demoBadge(context),
+        ],
       ),
       body: Stack(
         children: [
-          if (user == null)
-            Center(child: Text(l10n.commonGenericError))
-          else
-            FutureBuilder<_SettingsData>(
-              future: _settingsFuture ??= _loadSettingsData(user),
-              builder: (context, snap) {
-                if (snap.connectionState == ConnectionState.waiting &&
-                    !snap.hasData) {
-                  return const Center(child: CircularProgressIndicator());
+          FutureBuilder<AccountSettingsData>(
+            future: _future ??= repo.loadSettings(),
+            builder: (context, snap) {
+              if (snap.connectionState == ConnectionState.waiting &&
+                  !snap.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              if (!snap.hasData) {
+                return Center(child: Text(l10n.commonGenericError));
+              }
+
+              final data = snap.data!;
+              final user = data.user;
+              final groups = data.feedGroups;
+
+              bool isChecked(String key) => groups.contains(key);
+
+              Future<void> toggle(String key, bool next) async {
+                final updated = {...groups};
+                if (next) {
+                  updated.add(key);
+                } else {
+                  updated.remove(key);
                 }
+                await _setFeedGroups(updated);
+              }
 
-                final data = snap.data;
-                final userDoc = data?.userDoc;
-                final displayName = (userDoc?['displayName'] as String?)?.trim();
-                final groups = data?.feedGroups ?? {'core'};
+              Widget sectionTitle(String text) => Padding(
+                    padding: const EdgeInsets.only(top: 16, bottom: 8),
+                    child: Text(
+                      text,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  );
 
-                bool isChecked(String key) => groups.contains(key);
+              final dangerColor = Theme.of(context).colorScheme.error;
 
-                Future<void> toggle(String key, bool next) async {
-                  final updated = {...groups};
-                  if (next) {
-                    updated.add(key);
-                  } else {
-                    updated.remove(key);
-                  }
-                  await _setFeedGroups(user, updated);
-                  if (!mounted) return;
-                  _reloadSettings(user);
-                }
-
-                final dangerColor = Theme.of(context).colorScheme.error;
-
-                Widget sectionTitle(String text) => Padding(
-                      padding: const EdgeInsets.only(top: 16, bottom: 8),
-                      child: Text(
-                        text,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                    );
-
-                return ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    // Profile header
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 22,
-                              backgroundImage: (user.photoURL != null &&
-                                      user.photoURL!.isNotEmpty)
-                                  ? NetworkImage(user.photoURL!)
-                                  : null,
-                              child: (user.photoURL == null ||
-                                      user.photoURL!.isEmpty)
-                                  ? const Icon(Icons.person)
-                                  : null,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    (displayName?.isNotEmpty == true)
-                                        ? displayName!
-                                        : (user.displayName ??
-                                            l10n.settingsDefaultUserName),
-                                    style:
-                                        Theme.of(context).textTheme.titleMedium,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  if ((user.email ?? '').trim().isNotEmpty) ...[
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      user.email!.trim(),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .onSurfaceVariant,
-                                          ),
+              return ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 22,
+                            backgroundImage: (user.photoUrl != null &&
+                                    user.photoUrl!.isNotEmpty)
+                                ? NetworkImage(user.photoUrl!)
+                                : null,
+                            child: (user.photoUrl == null ||
+                                    user.photoUrl!.isEmpty)
+                                ? const Icon(Icons.person)
+                                : null,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        user.displayName,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
+                                    if (user.isDemo) _demoBadge(context),
                                   ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  user.isDemo
+                                      ? 'Demo mode (no account)'
+                                      : (user.email ?? ''),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                ),
+                                if (user.isDemo) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'To enable Firebase:\nflutter run --dart-define=USE_FIREBASE=true --android-project-arg -PUSE_FIREBASE=true',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                  ),
                                 ],
-                              ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
+                  ),
 
-                    // ACCOUNT
-                    sectionTitle(l10n.settingsSectionAccount),
-                    Card(
-                      child: Column(
-                        children: [
-                          ListTile(
-                            leading: const Icon(Icons.edit),
-                            title: Text(l10n.settingsDisplayNameTitle),
-                            subtitle: Text(
-                              (displayName?.isNotEmpty == true)
-                                  ? displayName!
-                                  : l10n.settingsDisplayNameNotSet,
-                            ),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: _busy ? null : () => _editDisplayName(user),
-                          ),
+                  sectionTitle(l10n.settingsSectionAccount),
+                  Card(
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.edit),
+                          title: Text(l10n.settingsDisplayNameTitle),
+                          subtitle: Text(user.displayName),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: _busy ? null : () => _editDisplayName(data),
+                        ),
+                        if (!user.isDemo) ...[
                           const Divider(height: 0),
                           ListTile(
                             leading: const Icon(Icons.logout),
@@ -801,111 +588,100 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             onTap: _busy ? null : _logout,
                           ),
                         ],
-                      ),
+                      ],
                     ),
+                  ),
 
-                    // FEED & PRIVACY (keeps your existing logic/strings)
-                    sectionTitle(l10n.settingsCommunityVisibilityTitle),
-                    Card(
-                      child: Column(
-                        children: [
-                          CheckboxListTile(
-                            value: isChecked('core'),
-                            onChanged:
-                                _busy ? null : (v) => toggle('core', v ?? false),
-                            title: Text(l10n.settingsFeedGroupCoreTitle),
-                            subtitle: Text(l10n.settingsFeedGroupCoreSubtitle),
-                          ),
-                          const Divider(height: 0),
-                          CheckboxListTile(
-                            value: isChecked('tackle'),
-                            onChanged: _busy
-                                ? null
-                                : (v) => toggle('tackle', v ?? false),
-                            title: Text(l10n.settingsFeedGroupTackleTitle),
-                            subtitle: Text(l10n.settingsFeedGroupTackleSubtitle),
-                          ),
-                          const Divider(height: 0),
-                          CheckboxListTile(
-                            value: isChecked('meta'),
-                            onChanged:
-                                _busy ? null : (v) => toggle('meta', v ?? false),
-                            title: Text(l10n.settingsFeedGroupMetaTitle),
-                            subtitle: Text(l10n.settingsFeedGroupMetaSubtitle),
-                          ),
-                        ],
-                      ),
+                  sectionTitle(l10n.settingsCommunityVisibilityTitle),
+                  Card(
+                    child: Column(
+                      children: [
+                        CheckboxListTile(
+                          value: isChecked('core'),
+                          onChanged:
+                              _busy ? null : (v) => toggle('core', v ?? false),
+                          title: Text(l10n.settingsFeedGroupCoreTitle),
+                          subtitle: Text(l10n.settingsFeedGroupCoreSubtitle),
+                        ),
+                        const Divider(height: 0),
+                        CheckboxListTile(
+                          value: isChecked('tackle'),
+                          onChanged: _busy
+                              ? null
+                              : (v) => toggle('tackle', v ?? false),
+                          title: Text(l10n.settingsFeedGroupTackleTitle),
+                          subtitle: Text(l10n.settingsFeedGroupTackleSubtitle),
+                        ),
+                        const Divider(height: 0),
+                        CheckboxListTile(
+                          value: isChecked('meta'),
+                          onChanged:
+                              _busy ? null : (v) => toggle('meta', v ?? false),
+                          title: Text(l10n.settingsFeedGroupMetaTitle),
+                          subtitle: Text(l10n.settingsFeedGroupMetaSubtitle),
+                        ),
+                      ],
                     ),
+                  ),
 
-                    // INFO
-                    sectionTitle(l10n.settingsSectionInfo),
-                    Card(
-                      child: Column(
-                        children: [
-                          ListTile(
-                            leading: const Icon(Icons.language),
-                            title: Text(l10n.settingsLanguageTitle),
-                            subtitle: Text(_languageLabel(context)),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: _busy ? null : _changeLanguage,
-                          ),
-                          const Divider(height: 0),
-                          FutureBuilder<String>(
-                            future: _getThemeModeLabel(context),
-                            builder: (context, snapshot) {
-                              return ListTile(
-                                leading: const Icon(Icons.brightness_6),
-                                title: Text(l10n.settingsThemeTitle),
-                                subtitle: Text(snapshot.data ?? '...'),
-                                trailing: const Icon(Icons.chevron_right),
-                                onTap: _busy ? null : _changeTheme,
-                              );
-                            },
-                          ),
-                          const Divider(height: 0),
-                          ListTile(
-                            leading: const Icon(Icons.info_outline),
-                            title: Text(l10n.settingsAboutTitle),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: _busy ? null : _showAbout,
-                          ),
-                          const Divider(height: 0),
-                          ListTile(
-                            leading: const Icon(Icons.privacy_tip_outlined),
-                            title: Text(l10n.settingsPrivacyTitle),
-                            subtitle: Text(l10n.settingsPrivacySubtitle),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: _busy ? null : _showPrivacy,
-                          ),
-                        ],
-                      ),
+                  sectionTitle(l10n.settingsSectionInfo),
+                  Card(
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.language),
+                          title: Text(l10n.settingsLanguageTitle),
+                          subtitle: Text(_languageLabel(context)),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: _busy ? null : _changeLanguage,
+                        ),
+                        const Divider(height: 0),
+                        ListTile(
+                          leading: const Icon(Icons.brightness_6),
+                          title: Text(l10n.settingsThemeTitle),
+                          subtitle: Text(_themeModeLabel(context)),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: _busy ? null : _changeTheme,
+                        ),
+                        const Divider(height: 0),
+                        ListTile(
+                          leading: const Icon(Icons.info_outline),
+                          title: Text(l10n.settingsAboutTitle),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: _busy ? null : _showAbout,
+                        ),
+                        const Divider(height: 0),
+                        ListTile(
+                          leading: const Icon(Icons.privacy_tip_outlined),
+                          title: Text(l10n.settingsPrivacyTitle),
+                          subtitle: Text(l10n.settingsPrivacySubtitle),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: _busy ? null : _showPrivacy,
+                        ),
+                      ],
                     ),
+                  ),
 
-                    // DANGER ZONE
+                  if (!user.isDemo) ...[
                     sectionTitle(l10n.settingsDeleteAccountMenu),
                     Card(
-                      child: Column(
-                        children: [
-                          ListTile(
-                            leading:
-                                Icon(Icons.delete_forever, color: dangerColor),
-                            title: Text(
-                              l10n.settingsDeleteAccountMenu,
-                              style: TextStyle(color: dangerColor),
-                            ),
-                            subtitle: Text(l10n.settingsDeleteAccountMenuHint),
-                            onTap: _busy ? null : _deleteAccountAndData,
-                          ),
-                        ],
+                      child: ListTile(
+                        leading: Icon(Icons.delete_forever, color: dangerColor),
+                        title: Text(
+                          l10n.settingsDeleteAccountMenu,
+                          style: TextStyle(color: dangerColor),
+                        ),
+                        subtitle: Text(l10n.settingsDeleteAccountMenuHint),
+                        onTap: _busy ? null : _deleteAccountFlow,
                       ),
                     ),
-
-                    const SizedBox(height: 12),
                   ],
-                );
-              },
-            ),
 
+                  const SizedBox(height: 12),
+                ],
+              );
+            },
+          ),
           if (_busy)
             Positioned.fill(
               child: Container(

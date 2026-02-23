@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 import 'package:fishlog_app/l10n_gen/app_localizations.dart';
 
+import '../data/catches/catch_repository.dart';
 import '../features/catch/add_catch_screen.dart';
 import '../features/catch/camera_capture_screen.dart';
 import '../features/catch/my_catches_screen.dart';
-import '../features/catch/upload_queue_service.dart';
 import '../features/feed/feed_screen.dart';
 import '../features/settings/settings_screen.dart';
 
@@ -24,9 +24,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
-    // Try upload queue once when app shell starts
+    // ✅ Run upload queue once when app shell starts (Firebase mode),
+    // demo mode repo will no-op.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await UploadQueueService.instance.processQueue();
+      if (!mounted) return;
+      await CatchRepositoryScope.of(context).processUploadQueue();
     });
   }
 
@@ -38,9 +40,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Retry whenever app returns to foreground
-    if (state == AppLifecycleState.resumed) {
-      UploadQueueService.instance.processQueue();
+    // ✅ Retry whenever app returns to foreground (Firebase mode),
+    // demo mode repo will no-op.
+    if (state == AppLifecycleState.resumed && mounted) {
+      CatchRepositoryScope.of(context).processUploadQueue();
     }
   }
 

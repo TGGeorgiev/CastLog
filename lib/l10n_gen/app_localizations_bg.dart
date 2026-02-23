@@ -673,4 +673,19 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get tapToFill => 'Натисни за попълване';
+
+  @override
+  String get saveToGallery => 'Save to Gallery';
+
+  @override
+  String get permissionDenied => 'Permission required to save to Gallery';
+
+  @override
+  String get dateSelected => 'Date selected';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get download => 'Download';
 }

@@ -1333,6 +1333,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap to fill'**
   String get tapToFill;
+
+  /// No description provided for @saveToGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Gallery'**
+  String get saveToGallery;
+
+  /// No description provided for @permissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission required to save to Gallery'**
+  String get permissionDenied;
+
+  /// No description provided for @dateSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Date selected'**
+  String get dateSelected;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// No description provided for @download.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get download;
 }
 
 class _AppLocalizationsDelegate

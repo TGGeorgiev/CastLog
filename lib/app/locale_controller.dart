@@ -1,53 +1,84 @@
-// lib/app/locale_controller.dart
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class LocaleController extends ChangeNotifier {
-  LocaleController(this._locale);
+  LocaleController({
+    required Locale locale,
+    required ThemeMode themeMode,
+  })  : _locale = locale,
+        _themeMode = themeMode;
 
-  static const String _prefKey = 'app_locale'; // stores 'bg' or 'en'
-  Locale? _locale;
+  static const _prefsKeyLocale = 'app_locale';
+  static const _prefsKeyThemeMode = 'app_theme_mode';
 
-  Locale? get locale => _locale;
+  Locale _locale;
+  ThemeMode _themeMode;
+
+  Locale get locale => _locale;
+  ThemeMode get themeMode => _themeMode;
 
   static Future<LocaleController> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final code = prefs.getString(_prefKey);
 
-    if (code == null || code.isEmpty) {
-      return LocaleController(null); // follow system by default
-    }
+    final localeCode = prefs.getString(_prefsKeyLocale);
+    final themeModeIndex = prefs.getInt(_prefsKeyThemeMode);
 
-    return LocaleController(Locale(code));
+    final locale = (localeCode == null || localeCode.trim().isEmpty)
+        ? const Locale('en')
+        : Locale(localeCode);
+
+    final themeMode = (themeModeIndex == null ||
+            themeModeIndex < 0 ||
+            themeModeIndex >= ThemeMode.values.length)
+        ? ThemeMode.system
+        : ThemeMode.values[themeModeIndex];
+
+    return LocaleController(
+      locale: locale,
+      themeMode: themeMode,
+    );
   }
 
-  Future<void> setLocale(Locale? locale) async {
+  Future<void> setLocale(Locale locale) async {
+    if (_locale == locale) return;
     _locale = locale;
 
     final prefs = await SharedPreferences.getInstance();
-    if (locale == null) {
-      await prefs.remove(_prefKey);
-    } else {
-      await prefs.setString(_prefKey, locale.languageCode);
-    }
+    await prefs.setString(_prefsKeyLocale, locale.languageCode);
+
+    notifyListeners();
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    if (_themeMode == mode) return;
+    _themeMode = mode;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_prefsKeyThemeMode, mode.index);
 
     notifyListeners();
   }
 }
 
-/// Lightweight alternative to Provider.
-/// Wraps the app and exposes LocaleController via context.
-class LocaleControllerScope extends InheritedNotifier<LocaleController> {
+class LocaleControllerScope extends InheritedWidget {
   const LocaleControllerScope({
     super.key,
-    required LocaleController controller,
-    required Widget child,
-  }) : super(notifier: controller, child: child);
+    required this.controller,
+    required super.child,
+  });
+
+  final LocaleController controller;
 
   static LocaleController of(BuildContext context) {
     final scope =
         context.dependOnInheritedWidgetOfExactType<LocaleControllerScope>();
     assert(scope != null, 'LocaleControllerScope not found in widget tree.');
-    return scope!.notifier!;
+    return scope!.controller;
+  }
+
+  @override
+  bool updateShouldNotify(LocaleControllerScope oldWidget) {
+    // If controller instance changes, rebuild dependents.
+    return oldWidget.controller != controller;
   }
 }

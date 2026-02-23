@@ -1,22 +1,63 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import 'app/app.dart';
 import 'app/locale_controller.dart';
-import 'firebase_options.dart';
+
+import 'data/catches/catch_repository.dart';
+import 'data/catches/firebase_catch_repository.dart';
+import 'data/catches/mock_catch_repository.dart';
+
+import 'data/account/account_repository.dart';
+import 'data/account/firebase_account_repository.dart';
+import 'data/account/mock_account_repository.dart';
+
+/// Portfolio / Demo Mode:
+/// Firebase is DISABLED by default.
+///
+/// Enable Firebase (requires android/app/google-services.json locally):
+/// flutter run --dart-define=USE_FIREBASE=true --android-project-arg -PUSE_FIREBASE=true
+const bool kUseFirebase =
+    bool.fromEnvironment('USE_FIREBASE', defaultValue: false);
+
+Future<void> _initFirebase() async {
+  if (!kUseFirebase) {
+    debugPrint('Running in DEMO mode (Firebase disabled)');
+    return;
+  }
+
+  try {
+    await Firebase.initializeApp();
+    debugPrint('Firebase initialized successfully');
+  } catch (e) {
+    debugPrint('Firebase initialization failed: $e');
+  }
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+
+  await _initFirebase();
 
   final localeController = await LocaleController.load();
+
+  final CatchRepository catchRepo =
+      kUseFirebase ? FirebaseCatchRepository() : MockCatchRepository();
+
+  final AccountRepository accountRepo =
+      kUseFirebase ? FirebaseAccountRepository() : MockAccountRepository();
 
   runApp(
     LocaleControllerScope(
       controller: localeController,
-      child: const App(),
+      child: CatchRepositoryScope(
+        repository: catchRepo,
+        child: AccountRepositoryScope(
+          repository: accountRepo,
+          child: App(useFirebase: kUseFirebase),
+        ),
+      ),
     ),
   );
 }

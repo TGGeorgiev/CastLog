@@ -272,5 +272,11 @@
   "quickFillTitle": "Quick Fill",
   "quickFillSubtitle": "Recently used values",
   "recentlyUsed": "Recently used",
-  "tapToFill": "Tap to fill"
+  "tapToFill": "Tap to fill",
+  "saveToGallery": "Save to Gallery",
+  "permissionDenied": "Permission required to save to Gallery",
+  "photoUnavailableOffline": "Photo isn’t available offline yet",
+  "dateSelected": "Date selected",
+  "save": "Save",
+  "download": "Download"
 }

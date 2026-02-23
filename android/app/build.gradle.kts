@@ -1,9 +1,12 @@
 plugins {
     id("com.android.application")
-    // START: FlutterFire Configuration
-    id("com.google.gms.google-services")
+
+    // START: FlutterFire Configuration (made optional for portfolio/demo mode)
+    id("com.google.gms.google-services") apply false
     // END: FlutterFire Configuration
+
     id("kotlin-android")
+
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -25,6 +28,7 @@ android {
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.example.fishlog_app"
+
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -44,4 +48,12 @@ android {
 
 flutter {
     source = "../.."
+}
+
+// Portfolio / Demo Mode: Firebase OFF by default.
+// Enable Firebase build (requires android/app/google-services.json locally):
+// flutter run --dart-define=USE_FIREBASE=true --android-project-arg -PUSE_FIREBASE=true
+val useFirebase = (project.findProperty("USE_FIREBASE") as String?) == "true"
+if (useFirebase) {
+    apply(plugin = "com.google.gms.google-services")
 }

@@ -1,16 +1,15 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:exif/exif.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 
 import 'package:fishlog_app/l10n_gen/app_localizations.dart';
+
+import '../../data/catches/catch_repository.dart';
 
 class FeedScreen extends StatefulWidget {
   const FeedScreen({super.key});
@@ -22,13 +21,12 @@ class FeedScreen extends StatefulWidget {
 class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
   static const int _pageSize = 10;
 
-  final _firestore = FirebaseFirestore.instance;
-  final _storage = FirebaseStorage.instance;
-
   final ScrollController _scrollController = ScrollController();
 
-  final List<QueryDocumentSnapshot<Map<String, dynamic>>> _items = [];
-  DocumentSnapshot<Map<String, dynamic>>? _lastDoc;
+  CatchRepository? _repo;
+
+  final List<CatchItem> _items = [];
+  Object? _cursor;
 
   bool _isInitialLoading = true;
   bool _isRefreshing = false;
@@ -37,8 +35,6 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
 
   String? _errorUserMessage;
   String? _errorDebugDetails;
-
-  final Map<String, String> _downloadUrlCache = {};
 
   // ✅ Cache the Future itself so FutureBuilder doesn't restart on rebuild
   final Map<String, Future<String?>> _photoFutureCache = {};
@@ -55,7 +51,18 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    _loadInitial();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    // Repo is provided above the app root; safe to grab here.
+    final r = CatchRepositoryScope.of(context);
+    if (_repo != r) {
+      _repo = r;
+      _loadInitial(); // first load once repo is available
+    }
   }
 
   @override
@@ -66,7 +73,9 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
   }
 
   void _onScroll() {
-    if (!_hasMore || _isInitialLoading || _isRefreshing || _isLoadingMore) return;
+    if (!_hasMore || _isInitialLoading || _isRefreshing || _isLoadingMore) {
+      return;
+    }
     if (!_scrollController.hasClients) return;
 
     if (_scrollController.position.pixels >=
@@ -78,21 +87,11 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
     }
   }
 
-  /// Feed is ordered by sharedAt.
-  Query<Map<String, dynamic>> _baseQuery() {
-    return _firestore
-        .collection('catches')
-        .where('isPublic', isEqualTo: true)
-        .orderBy('sharedAt', descending: true)
-        .limit(_pageSize);
-  }
-
-  void _warmImagesForDocs(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+  void _warmImagesForItems(List<CatchItem> items) {
     if (!mounted) return;
 
-    for (final d in docs) {
-      final data = d.data();
-      final fut = _photoFutureFor(data);
+    for (final item in items) {
+      final fut = _photoFutureFor(item);
       unawaited(() async {
         final url = await fut;
         if (!mounted) return;
@@ -107,12 +106,15 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
   }
 
   Future<void> _loadInitial() async {
+    final repo = _repo;
+    if (repo == null) return;
+
     setState(() {
       _isInitialLoading = true;
       _errorUserMessage = null;
       _errorDebugDetails = null;
       _items.clear();
-      _lastDoc = null;
+      _cursor = null;
       _hasMore = true;
       _expandedCatchId = null;
 
@@ -121,17 +123,17 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
     });
 
     try {
-      final snap = await _baseQuery()
-          .get(const GetOptions(source: Source.serverAndCache))
+      final page = await repo
+          .fetchPublicCatches(limit: _pageSize, cursor: null)
           .timeout(const Duration(seconds: 12));
 
       if (!mounted) return;
 
-      _items.addAll(snap.docs);
-      _lastDoc = snap.docs.isNotEmpty ? snap.docs.last : null;
-      _hasMore = snap.docs.length == _pageSize;
+      _items.addAll(page.items);
+      _cursor = page.nextCursor;
+      _hasMore = page.hasMore;
 
-      _warmImagesForDocs(snap.docs);
+      _warmImagesForItems(page.items);
 
       setState(() => _isInitialLoading = false);
     } catch (e) {
@@ -142,6 +144,8 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
   }
 
   Future<void> _refresh() async {
+    final repo = _repo;
+    if (repo == null) return;
     if (_isRefreshing) return;
 
     setState(() {
@@ -155,20 +159,20 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
     });
 
     try {
-      final snap = await _baseQuery()
-          .get(const GetOptions(source: Source.serverAndCache))
+      final page = await repo
+          .fetchPublicCatches(limit: _pageSize, cursor: null)
           .timeout(const Duration(seconds: 12));
 
       if (!mounted) return;
 
-      _warmImagesForDocs(snap.docs);
+      _warmImagesForItems(page.items);
 
       setState(() {
         _items
           ..clear()
-          ..addAll(snap.docs);
-        _lastDoc = snap.docs.isNotEmpty ? snap.docs.last : null;
-        _hasMore = snap.docs.length == _pageSize;
+          ..addAll(page.items);
+        _cursor = page.nextCursor;
+        _hasMore = page.hasMore;
         _isRefreshing = false;
       });
     } catch (e) {
@@ -179,7 +183,10 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
   }
 
   Future<void> _loadMore() async {
-    if (_isLoadingMore || !_hasMore || _lastDoc == null) return;
+    final repo = _repo;
+    if (repo == null) return;
+
+    if (_isLoadingMore || !_hasMore || _cursor == null) return;
 
     setState(() {
       _isLoadingMore = true;
@@ -188,19 +195,18 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
     });
 
     try {
-      final snap = await _baseQuery()
-          .startAfterDocument(_lastDoc!)
-          .get(const GetOptions(source: Source.serverAndCache))
+      final page = await repo
+          .fetchPublicCatches(limit: _pageSize, cursor: _cursor)
           .timeout(const Duration(seconds: 12));
 
       if (!mounted) return;
 
-      _warmImagesForDocs(snap.docs);
+      _warmImagesForItems(page.items);
 
       setState(() {
-        _items.addAll(snap.docs);
-        _lastDoc = snap.docs.isNotEmpty ? snap.docs.last : _lastDoc;
-        _hasMore = snap.docs.length == _pageSize;
+        _items.addAll(page.items);
+        _cursor = page.nextCursor ?? _cursor;
+        _hasMore = page.hasMore;
         _isLoadingMore = false;
       });
     } catch (e) {
@@ -218,68 +224,46 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
     });
   }
 
-  Future<String?> _resolvePhotoUrl(Map<String, dynamic> data) async {
-    final url = data['photoUrl'];
-    if (url is String && url.isNotEmpty) return url;
+  Future<String?> _resolvePhotoUrl(CatchItem item) async {
+    final repo = _repo;
+    if (repo == null) return item.photoUrl;
 
-    final path = data['photoPath'];
-    if (path is! String || path.isEmpty) return null;
-
-    final cached = _downloadUrlCache[path];
-    if (cached != null) return cached;
-
-    try {
-      final downloadUrl = await _storage.ref(path).getDownloadURL();
-      _downloadUrlCache[path] = downloadUrl;
-      return downloadUrl;
-    } catch (_) {
-      return null;
-    }
+    return repo.resolvePhotoUrl(photoUrl: item.photoUrl, photoPath: item.photoPath);
   }
 
-  Future<String?> _photoFutureFor(Map<String, dynamic> data) {
-    final path = data['photoPath'];
-    final url = data['photoUrl'];
+  Future<String?> _photoFutureFor(CatchItem item) {
+    final key = (item.photoPath != null && item.photoPath!.isNotEmpty)
+        ? 'path:${item.photoPath}'
+        : (item.photoUrl != null && item.photoUrl!.isNotEmpty)
+            ? 'url:${item.photoUrl}'
+            : 'none:${item.id}';
 
-    final key = (path is String && path.isNotEmpty)
-        ? 'path:$path'
-        : (url is String && url.isNotEmpty)
-            ? 'url:$url'
-            : 'none:${data.hashCode}';
-
-    return _photoFutureCache.putIfAbsent(key, () => _resolvePhotoUrl(data));
+    return _photoFutureCache.putIfAbsent(key, () => _resolvePhotoUrl(item));
   }
 
-  Future<String> _authorNameFutureFor(Map<String, dynamic> data) {
+  Future<String> _authorNameFutureFor(CatchItem item) {
+    final repo = _repo;
     final l10n = AppLocalizations.of(context);
 
-    final direct = (data['authorName'] ?? '').toString().trim();
-    if (direct.isNotEmpty) return Future.value(direct);
+    if (repo == null) {
+      final direct = (item.authorName ?? '').trim();
+      return Future.value(
+        direct.isNotEmpty ? direct : l10n.defaultDisplayNamePrefix,
+      );
+    }
 
-    final uid = (data['uid'] ?? '').toString().trim();
-    if (uid.isEmpty) return Future.value(l10n.defaultDisplayNamePrefix);
-
-    return _authorNameFutureCache.putIfAbsent(uid, () async {
+    return _authorNameFutureCache.putIfAbsent(item.uid, () async {
       try {
-        final snap =
-            await _firestore.collection('publicProfiles').doc(uid).get();
-        final name = (snap.data()?['displayName'] ?? '').toString().trim();
-        if (name.isNotEmpty) return name;
-
-        final current = FirebaseAuth.instance.currentUser;
-        if (current != null && current.uid == uid) {
-          final authName = (current.displayName ?? '').toString().trim();
-          if (authName.isNotEmpty) return authName;
-        }
-      } catch (_) {}
-
-      return l10n.defaultDisplayNamePrefix;
+        return await repo.resolveAuthorName(uid: item.uid, authorName: item.authorName);
+      } catch (_) {
+        return l10n.defaultDisplayNamePrefix;
+      }
     });
   }
 
-  String _formatDate(dynamic ts) {
-    if (ts is Timestamp) {
-      final d = ts.toDate();
+  String _formatDate(dynamic value) {
+    if (value is DateTime) {
+      final d = value;
       return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
     }
     return '';
@@ -301,14 +285,55 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
     return {'core'};
   }
 
+  Map<String, dynamic> _toDataMap(CatchItem item) {
+    return <String, dynamic>{
+      'uid': item.uid,
+      'authorName': item.authorName ?? '',
+      'species': item.species,
+      'isPublic': item.isPublic,
+      'visibilityGroups': item.visibilityGroups,
+      'photoUrl': item.photoUrl,
+      'photoPath': item.photoPath,
+      'weightKg': item.weightKg,
+      'lengthCm': item.lengthCm,
+      'location': item.location ?? '',
+      'rig': item.rig ?? '',
+      'groundbait': item.groundbait ?? '',
+      'bait': item.bait ?? '',
+      'caughtAt': item.caughtAt,
+    };
+  }
+
+  Widget _demoBadge(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: cs.surfaceVariant.withOpacity(0.75),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: cs.outlineVariant.withOpacity(0.6)),
+      ),
+      child: Text(
+        'DEMO',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              letterSpacing: 0.8,
+              fontWeight: FontWeight.w700,
+            ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final repo = CatchRepositoryScope.of(context);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.feedTitle),
         actions: [
+          if (repo.isDemoMode) _demoBadge(context),
           IconButton(
             onPressed: _isInitialLoading ? null : _loadInitial,
             tooltip: l10n.refresh,
@@ -397,12 +422,12 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
                 : const SizedBox(height: 16);
           }
 
-          final doc = _items[index];
-          final data = doc.data();
-          final catchId = doc.id;
+          final item = _items[index];
+          final data = _toDataMap(item);
+          final catchId = item.id;
 
           final expanded = _expandedCatchId == catchId;
-          final groups = _parseVisibilityGroups(data['visibilityGroups']);
+          final groups = _parseVisibilityGroups(item.visibilityGroups);
 
           return RepaintBoundary(
             child: _FeedCatchCard(
@@ -414,8 +439,8 @@ class _FeedScreenState extends State<FeedScreen> with TickerProviderStateMixin {
                 HapticFeedback.selectionClick();
                 _toggleExpanded(catchId);
               },
-              photoFuture: _photoFutureFor(data),
-              authorNameFuture: _authorNameFutureFor(data),
+              photoFuture: _photoFutureFor(item),
+              authorNameFuture: _authorNameFutureFor(item),
               formatDate: _formatDate,
             ),
           );
@@ -508,7 +533,8 @@ class _FeedCatchCard extends StatelessWidget {
     if (numOnly != null) {
       orientation = numOnly;
     } else {
-      if (raw.contains('right-top') || (raw.contains('90') && raw.contains('cw'))) {
+      if (raw.contains('right-top') ||
+          (raw.contains('90') && raw.contains('cw'))) {
         orientation = 6;
       } else if (raw.contains('left-bottom') ||
           (raw.contains('90') && (raw.contains('ccw') || raw.contains('acw')))) {
@@ -648,12 +674,6 @@ class _FeedCatchCard extends StatelessWidget {
     );
   }
 
-  // ✅ FEED RULESET (per your last message):
-  // - FEED: width MUST be filled by the photo (no side bars for portrait in feed).
-  // - Never stretch (keep natural aspect ratio).
-  // - Max photo height = 60% of screen.
-  // - Portrait: fitWidth always; if too tall => crop TOP/BOTTOM.
-  // - Landscape: fitWidth normally; if clamped => fitHeight (crop LEFT/RIGHT).
   Widget _buildFeedPhoto(BuildContext context, {required String url}) {
     final maxPhotoHeight = MediaQuery.of(context).size.height * 0.50;
 
@@ -693,13 +713,12 @@ class _FeedCatchCard extends StatelessWidget {
             final cw = (boxW * dpr).round();
             final ch = (boxH * dpr).round();
 
-            // Intrinsic-size child (real image size). FittedBox will scale it.
             final imageChild = SizedBox(
               width: data.width.toDouble(),
               height: data.height.toDouble(),
               child: Image.memory(
                 data.bytes,
-                fit: BoxFit.fill, // scaling is controlled by FittedBox
+                fit: BoxFit.fill,
                 gaplessPlayback: true,
                 cacheWidth: cw > 0 ? cw : null,
                 cacheHeight: ch > 0 ? ch : null,
@@ -717,7 +736,6 @@ class _FeedCatchCard extends StatelessWidget {
                   child: ClipRect(
                     child: Hero(
                       tag: 'feedPhoto:$url',
-                      // ✅ IMPORTANT: give tight constraints so FittedBox actually scales to fill width.
                       child: SizedBox.expand(
                         child: FittedBox(
                           fit: fit,
@@ -778,7 +796,6 @@ class _FeedCatchCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // ✅ Header is NOT tappable
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
               child: FutureBuilder<String>(
@@ -809,8 +826,6 @@ class _FeedCatchCard extends StatelessWidget {
                 },
               ),
             ),
-
-            // ✅ Photo tap opens fullscreen
             FutureBuilder<String?>(
               future: photoFuture,
               builder: (context, snap) {
@@ -837,9 +852,6 @@ class _FeedCatchCard extends StatelessWidget {
                 return _buildFeedPhoto(context, url: url);
               },
             ),
-
-            // ✅ Everything below photo is tappable for expand/collapse.
-            // Chevron is on the right next to title.
             if (showCore || showMeta)
               Material(
                 color: Colors.transparent,
@@ -876,7 +888,6 @@ class _FeedCatchCard extends StatelessWidget {
                   ),
                 ),
               ),
-
             AnimatedSize(
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
@@ -1019,13 +1030,11 @@ class _FullscreenPhotoViewer extends StatelessWidget {
 
                   return Hero(
                     tag: heroTag,
-                    // ✅ Pinch to zoom + pan
                     child: InteractiveViewer(
                       minScale: 1.0,
                       maxScale: 4.0,
                       panEnabled: true,
                       scaleEnabled: true,
-                      // keeps zooming centered and feels natural
                       boundaryMargin: const EdgeInsets.all(80),
                       child: Image.memory(
                         data.bytes,
