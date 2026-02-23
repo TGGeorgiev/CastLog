@@ -1,13 +1,12 @@
 plugins {
     id("com.android.application")
 
-    // START: FlutterFire Configuration (made optional for portfolio/demo mode)
+    // FlutterFire (optional – enabled via property)
     id("com.google.gms.google-services") apply false
-    // END: FlutterFire Configuration
 
     id("kotlin-android")
 
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    // Flutter Gradle Plugin
     id("dev.flutter.flutter-gradle-plugin")
 }
 
@@ -26,11 +25,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.example.fishlog_app"
-
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -39,9 +34,10 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Public repository:
+            // No signing configuration included.
+            // Signing should be configured locally or in CI only.
+            isMinifyEnabled = false
         }
     }
 }
@@ -50,8 +46,8 @@ flutter {
     source = "../.."
 }
 
-// Portfolio / Demo Mode: Firebase OFF by default.
-// Enable Firebase build (requires android/app/google-services.json locally):
+// Firebase is OFF by default.
+// Enable locally with:
 // flutter run --dart-define=USE_FIREBASE=true --android-project-arg -PUSE_FIREBASE=true
 val useFirebase = (project.findProperty("USE_FIREBASE") as String?) == "true"
 if (useFirebase) {
