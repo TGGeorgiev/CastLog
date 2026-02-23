@@ -9,23 +9,34 @@ initializeApp();
 setGlobalOptions({ region: "us-central1" });
 
 /**
- * SECURITY: Restrict deletions to a known safe Storage prefix.
- * Change this to match your app's upload folder convention.
+ * App storage convention (from Flutter):
+ *   users/<uid>/catches/<catchId>.jpg
  *
- * Examples:
- *  - "catches/"
- *  - `users/${uid}/catches/` (if you store uid in doc and validate it)
+ * SECURITY:
+ * - Only allow deletions under users/<uid>/catches/
+ * - Reject suspicious paths
  */
-const ALLOWED_PREFIX = "catches/";
-
-// Simple path sanity checks to prevent path tricks or unexpected inputs.
-function isSafeStoragePath(p: string): boolean {
+function isSafeCatchPhotoPath(p: string): boolean {
   if (!p) return false;
-  if (p.length > 512) return false; // avoid absurd paths
+
+  if (p.length > 512) return false;
   if (p.startsWith("/")) return false;
   if (p.includes("..")) return false;
-  if (p.includes("\\")) return false; // windows-style paths
-  if (!p.startsWith(ALLOWED_PREFIX)) return false;
+  if (p.includes("\\")) return false;
+
+  const parts = p.split("/");
+  if (parts.length < 4) return false; // users/<uid>/catches/<file>
+
+  if (parts[0] !== "users") return false;
+
+  const uid = parts[1];
+  if (!uid || uid.trim().length === 0) return false;
+
+  if (parts[2] !== "catches") return false;
+
+  const fileName = parts.slice(3).join("/");
+  if (!fileName || fileName.trim().length === 0) return false;
+
   return true;
 }
 
@@ -41,7 +52,7 @@ export const deleteCatchPhotoOnCatchDelete = onDocumentDeleted(
     const photoPath = data.photoPath as string | undefined;
     if (!photoPath) return;
 
-    if (!isSafeStoragePath(photoPath)) {
+    if (!isSafeCatchPhotoPath(photoPath)) {
       console.warn(
         `Refusing to delete photoPath (failed validation): ${String(photoPath)}`
       );
@@ -55,7 +66,6 @@ export const deleteCatchPhotoOnCatchDelete = onDocumentDeleted(
       await file.delete();
       console.log(`Deleted photo: ${photoPath}`);
     } catch (err: any) {
-      // Ignore if file already gone
       if (err?.code === 404) {
         console.log(`Photo already deleted: ${photoPath}`);
         return;
