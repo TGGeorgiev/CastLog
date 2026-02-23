@@ -13,40 +13,42 @@ import 'data/account/account_repository.dart';
 import 'data/account/firebase_account_repository.dart';
 import 'data/account/mock_account_repository.dart';
 
-/// Portfolio / Demo Mode:
-/// Firebase is DISABLED by default.
+/// Demo Mode (default):
+/// Firebase is DISABLED unless explicitly enabled at build/run time.
 ///
-/// Enable Firebase (requires android/app/google-services.json locally):
+/// Enable Firebase locally (requires android/app/google-services.json):
 /// flutter run --dart-define=USE_FIREBASE=true --android-project-arg -PUSE_FIREBASE=true
-const bool kUseFirebase =
+const bool kUseFirebaseRequested =
     bool.fromEnvironment('USE_FIREBASE', defaultValue: false);
 
-Future<void> _initFirebase() async {
-  if (!kUseFirebase) {
+Future<bool> _tryInitFirebase() async {
+  if (!kUseFirebaseRequested) {
     debugPrint('Running in DEMO mode (Firebase disabled)');
-    return;
+    return false;
   }
 
   try {
     await Firebase.initializeApp();
     debugPrint('Firebase initialized successfully');
+    return true;
   } catch (e) {
-    debugPrint('Firebase initialization failed: $e');
+    debugPrint('Firebase initialization failed, falling back to DEMO mode: $e');
+    return false;
   }
 }
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await _initFirebase();
+  final bool useFirebase = await _tryInitFirebase();
 
   final localeController = await LocaleController.load();
 
   final CatchRepository catchRepo =
-      kUseFirebase ? FirebaseCatchRepository() : MockCatchRepository();
+      useFirebase ? FirebaseCatchRepository() : MockCatchRepository();
 
   final AccountRepository accountRepo =
-      kUseFirebase ? FirebaseAccountRepository() : MockAccountRepository();
+      useFirebase ? FirebaseAccountRepository() : MockAccountRepository();
 
   runApp(
     LocaleControllerScope(
@@ -55,7 +57,7 @@ Future<void> main() async {
         repository: catchRepo,
         child: AccountRepositoryScope(
           repository: accountRepo,
-          child: App(useFirebase: kUseFirebase),
+          child: App(useFirebase: useFirebase),
         ),
       ),
     ),
