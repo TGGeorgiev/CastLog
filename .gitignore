@@ -55,3 +55,9 @@ lib/firebase_options.dart
 structure.txt
 .firebaserc
 firebase.json
+.vscode/
+
+# Android signing (never commit)
+*.jks
+*.keystore
+android/key.properties
