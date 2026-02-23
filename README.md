@@ -1,16 +1,32 @@
-# fishlog_app
+# \# CastLog
 
-A new Flutter project.
+# 
 
-## Getting Started
+# CastLog is a Flutter application for logging fishing catches.
 
-This project is a starting point for a Flutter application.
+# 
 
-A few resources to get you started if this is your first Flutter project:
+# This repository is a public demo-safe version.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+# Firebase integration is optional and disabled by default.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+# 
+
+# ---
+
+# 
+
+# \## Run (Demo Mode)
+
+# 
+
+# From the project folder:
+
+# 
+
+# ```bash
+
+# flutter pub get
+
+# flutter run
+
